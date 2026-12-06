@@ -10,9 +10,15 @@ Running the site:
 uv run app.py
 uv run --python 3.14 python -m uvicorn app:app --host 127.0.0.1 --port 3000
 http://127.0.0.1:3000
+uv run --python 3.14 python -m uvicorn app:app --host localhost --port 3000
+http://localhost:3000
 
-Game pages use SteamGridDB for cover art. Put your API key in `.env` in the project root:
+Cover art uses SteamGridDB first, then Steam CDN capsules, then IGDB. Put
+the credentials in `.env` in the project root:
+
 STEAMGRIDDB_API_KEY=your-key
+TWITCH_CLIENT_ID=your-twitch-client-id
+TWITCH_CLIENT_SECRET=your-twitch-client-secret
 
 The `.env` file is gitignored. Existing environment variables take precedence.
 

@@ -8,24 +8,34 @@ from starlette.responses import JSONResponse, RedirectResponse
 
 from config import STATUS_LABELS, templates
 from database import db, get_game, get_or_create_play_device, set_game_platforms
+from game_titles import clean_title, identity_key, make_sort_title
 from integrations import (
     fetch_description,
     fetch_grid,
     fetch_grid_options,
+    fetch_igdb_cover,
+    fetch_steam_capsule,
     get_game_media,
 )
+from validation import FormError
 from web import safe_return_to
 
 
-def game_detail(request: Request):
-    game_id = request.path_params["game_id"]
+def _game_detail_context(
+    request: Request,
+    game_id: str,
+    *,
+    form_values: dict[str, str] | None = None,
+) -> dict:
     with db() as connection:
         game = get_game(connection, game_id)
         if not game:
             raise HTTPException(status_code=404)
         saved_cover = connection.execute(
             """
-            SELECT url, thumb, width, height, sgdb_game_id
+            SELECT
+                url, thumb, width, height, sgdb_game_id, source, steam_app_id,
+                igdb_game_id, igdb_slug
             FROM game_covers
             WHERE game_id = ?
             """,
@@ -81,12 +91,24 @@ def game_detail(request: Request):
                 "width": int(saved_cover["width"] or 0),
                 "height": int(saved_cover["height"] or 0),
                 "game_id": saved_cover["sgdb_game_id"],
+                "steam_app_id": saved_cover["steam_app_id"],
+                "igdb_game_id": saved_cover["igdb_game_id"],
+                "igdb_slug": saved_cover["igdb_slug"],
+                "source": saved_cover["source"] or "steamgriddb",
                 "author": "",
             },
             "description": fetch_description(game["canonical_title"]),
         }
     else:
         media = get_game_media(game["canonical_title"])
+        if media["grid"].get("status") != "ok":
+            steam_cover = fetch_steam_capsule(game["canonical_title"])
+            if steam_cover.get("status") == "ok":
+                media["grid"] = steam_cover
+            else:
+                igdb_cover = fetch_igdb_cover(game["canonical_title"])
+                if igdb_cover.get("status") == "ok":
+                    media["grid"] = igdb_cover
     list_name = game["list_name"]
     if list_name in {"backlog", "completed"}:
         back_url = f"/{list_name}"
@@ -104,31 +126,37 @@ def game_detail(request: Request):
         candidate = parts.path + (f"?{parts.query}" if parts.query else "")
         return_to = safe_return_to(candidate, return_to)
 
+    return {
+        "request": request,
+        "active_tab": active_tab,
+        "game": game,
+        "collections": collections,
+        "library_item": library_item,
+        "collection_options": collection_options,
+        "back_url": back_url,
+        "list_label": list_label,
+        "media": media,
+        "platforms": platforms,
+        "system_options": [("", "—")]
+        + [(name, name) for name in platforms],
+        "play_devices": play_devices,
+        "play_on_options": [("", "—")]
+        + [(name, name) for name in play_devices],
+        "return_to": return_to,
+        "form_values": form_values or {},
+        "status_options": [("", "No status")]
+        + [(value, label) for value, label in STATUS_LABELS.items()],
+    }
+
+
+def game_detail(request: Request):
+    context = _game_detail_context(request, request.path_params["game_id"])
     return templates.TemplateResponse(
         request,
         "game_detail_modal.html"
         if request.query_params.get("modal") == "1"
         else "game_detail.html",
-        {
-            "request": request,
-            "active_tab": active_tab,
-            "game": game,
-            "collections": collections,
-            "library_item": library_item,
-            "collection_options": collection_options,
-            "back_url": back_url,
-            "list_label": list_label,
-            "media": media,
-            "platforms": platforms,
-            "system_options": [("", "—")]
-            + [(name, name) for name in platforms],
-            "play_devices": play_devices,
-            "play_on_options": [("", "—")]
-            + [(name, name) for name in play_devices],
-            "return_to": return_to,
-            "status_options": [("", "No status")]
-            + [(value, label) for value, label in STATUS_LABELS.items()],
-        },
+        context,
     )
 
 
@@ -137,6 +165,40 @@ def _valid_cover_url(value: str) -> bool:
     return (
         parts.scheme == "https"
         and parts.netloc in {"cdn2.steamgriddb.com", "cdn.steamgriddb.com"}
+    )
+
+
+def _store_igdb_cover(connection, game_id: str, cover: dict) -> None:
+    connection.execute(
+        """
+        INSERT INTO game_covers
+            (game_id, url, thumb, width, height, sgdb_game_id,
+             source, steam_app_id, igdb_game_id, igdb_slug)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(game_id) DO UPDATE SET
+            url = excluded.url,
+            thumb = excluded.thumb,
+            width = excluded.width,
+            height = excluded.height,
+            sgdb_game_id = excluded.sgdb_game_id,
+            source = excluded.source,
+            steam_app_id = excluded.steam_app_id,
+            igdb_game_id = excluded.igdb_game_id,
+            igdb_slug = excluded.igdb_slug,
+            fetched_at = datetime('now')
+        """,
+        (
+            game_id,
+            cover["url"],
+            cover["thumb"],
+            cover.get("width"),
+            cover.get("height"),
+            None,
+            "igdb",
+            None,
+            cover.get("igdb_game_id"),
+            cover.get("igdb_slug"),
+        ),
     )
 
 
@@ -163,14 +225,17 @@ def game_cover(request: Request):
             connection.execute(
                 """
                 INSERT INTO game_covers
-                    (game_id, url, thumb, width, height, sgdb_game_id)
-                VALUES (?, ?, ?, ?, ?, ?)
+                    (game_id, url, thumb, width, height, sgdb_game_id,
+                     source, steam_app_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(game_id) DO UPDATE SET
                     url = excluded.url,
                     thumb = excluded.thumb,
                     width = excluded.width,
                     height = excluded.height,
                     sgdb_game_id = excluded.sgdb_game_id,
+                    source = excluded.source,
+                    steam_app_id = excluded.steam_app_id,
                     fetched_at = datetime('now')
                 """,
                 (
@@ -180,16 +245,84 @@ def game_cover(request: Request):
                     grid.get("width"),
                     grid.get("height"),
                     grid.get("game_id"),
+                    "steamgriddb",
+                    None,
                 ),
             )
         return JSONResponse({"status": "ok", "url": cover_thumb})
 
+    steam_cover = fetch_steam_capsule(game["canonical_title"])
+    if steam_cover.get("status") == "ok":
+        with db(write=True) as connection:
+            connection.execute(
+                """
+                INSERT INTO game_covers
+                    (game_id, url, thumb, width, height, sgdb_game_id,
+                     source, steam_app_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(game_id) DO UPDATE SET
+                    url = excluded.url,
+                    thumb = excluded.thumb,
+                    width = excluded.width,
+                    height = excluded.height,
+                    sgdb_game_id = excluded.sgdb_game_id,
+                    source = excluded.source,
+                    steam_app_id = excluded.steam_app_id,
+                    fetched_at = datetime('now')
+                """,
+                (
+                    game_id,
+                    steam_cover["url"],
+                    steam_cover["thumb"],
+                    steam_cover.get("width"),
+                    steam_cover.get("height"),
+                    None,
+                    "steam",
+                    steam_cover.get("steam_app_id"),
+                ),
+            )
+        return JSONResponse({"status": "ok", "url": steam_cover["thumb"]})
+
+    igdb_cover = fetch_igdb_cover(game["canonical_title"])
+    if igdb_cover.get("status") == "ok":
+        with db(write=True) as connection:
+            _store_igdb_cover(connection, game_id, igdb_cover)
+        return JSONResponse({"status": "ok", "url": igdb_cover["thumb"]})
+
     return JSONResponse(
         {
-            "status": grid.get("status") or "error",
-            "message": grid.get("message") or "",
+            "status": igdb_cover.get("status")
+            or steam_cover.get("status")
+            or "not-found",
+            "message": igdb_cover.get("message")
+            or steam_cover.get("message")
+            or grid.get("message")
+            or "",
         }
     )
+
+
+def game_igdb_cover(request: Request):
+    game_id = request.path_params["game_id"]
+    with db() as connection:
+        game = get_game(connection, game_id)
+    if not game:
+        raise HTTPException(status_code=404)
+    return JSONResponse(fetch_igdb_cover(game["canonical_title"]))
+
+
+async def game_igdb_cover_save(request: Request):
+    game_id = request.path_params["game_id"]
+    with db() as connection:
+        game = get_game(connection, game_id)
+    if not game:
+        raise HTTPException(status_code=404)
+    cover = fetch_igdb_cover(game["canonical_title"])
+    if cover.get("status") == "ok":
+        with db(write=True) as connection:
+            _store_igdb_cover(connection, game_id, cover)
+        return JSONResponse({"status": "ok", "url": cover["thumb"]})
+    return JSONResponse(cover)
 
 
 def game_grids(request: Request):
@@ -226,14 +359,17 @@ async def game_cover_save(request: Request):
         connection.execute(
             """
             INSERT INTO game_covers
-                (game_id, url, thumb, width, height, sgdb_game_id)
-            VALUES (?, ?, ?, ?, ?, ?)
+                (game_id, url, thumb, width, height, sgdb_game_id,
+                 source, steam_app_id)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(game_id) DO UPDATE SET
                 url = excluded.url,
                 thumb = excluded.thumb,
                 width = excluded.width,
                 height = excluded.height,
                 sgdb_game_id = excluded.sgdb_game_id,
+                source = excluded.source,
+                steam_app_id = excluded.steam_app_id,
                 fetched_at = datetime('now')
             """,
             (
@@ -243,6 +379,8 @@ async def game_cover_save(request: Request):
                 parse_int("width"),
                 parse_int("height"),
                 parse_int("sgdb_game_id"),
+                "steamgriddb",
+                None,
             ),
         )
     return JSONResponse({"status": "ok", "url": url, "thumb": thumb})
@@ -254,67 +392,102 @@ async def game_details_update(request: Request):
     data = {key: str(value).strip() for key, value in form.items()}
     systems = (data.get("systems") or "").strip()
     status = (data.get("status") or "").strip()
-    if status and status not in STATUS_LABELS:
-        raise HTTPException(status_code=400)
     list_name = None
     if status:
         list_name = "completed" if status in {"completed", "dropped"} else "backlog"
+    title = clean_title(data.get("title", ""))
+    key = identity_key(title)
 
-    with db(write=True) as connection:
-        game = get_game(connection, game_id)
-        if not game:
-            raise HTTPException(status_code=404)
-        play_device_id = get_or_create_play_device(
-            connection, data.get("play_on", "")
-        )
-        connection.execute(
-            """
-            UPDATE games
-            SET status = ?, status_source = ?, list_name = ?, play_device_id = ?,
-                note = ?, updated_at = datetime('now')
-            WHERE id = ?
-            """,
-            (
-                status or None,
-                list_name,
-                list_name,
-                play_device_id,
-                (data.get("note") or "").strip() or None,
-                game_id,
-            ),
-        )
-        set_game_platforms(connection, game_id, systems)
+    try:
+        if status and status not in STATUS_LABELS:
+            raise FormError("Choose a valid status.")
+        if not title:
+            raise FormError("Enter a title.")
+        if not key:
+            raise FormError("That title cannot be used.")
 
-        library_item_id = (data.get("library_item_id") or "").strip()
-        if library_item_id:
-            try:
-                item_id = int(library_item_id)
-            except ValueError as exc:
-                raise HTTPException(status_code=400) from exc
-            collection = (data.get("collection") or "").strip()
-            collection_row = connection.execute(
-                "SELECT id FROM library_collections WHERE name = ?",
-                (collection,),
-            ).fetchone()
-            if not collection_row:
-                raise HTTPException(status_code=400)
+        with db(write=True) as connection:
+            game = get_game(connection, game_id)
+            if not game:
+                raise HTTPException(status_code=404)
             duplicate = connection.execute(
-                """
-                SELECT id FROM library_items
-                WHERE game_id = ? AND collection_id = ? AND id <> ?
-                """,
-                (game_id, collection_row["id"], item_id),
+                "SELECT id FROM games WHERE identity_key = ? AND id <> ?",
+                (key, game_id),
             ).fetchone()
             if duplicate:
-                raise HTTPException(status_code=400)
+                raise FormError("A game with that title already exists.")
+            play_device_id = get_or_create_play_device(
+                connection, data.get("play_on", "")
+            )
             connection.execute(
                 """
-                UPDATE library_items
-                SET collection_id = ?
-                WHERE id = ? AND game_id = ?
+                UPDATE games
+                SET identity_key = ?, canonical_title = ?, sort_title = ?,
+                    status = ?, status_source = ?, list_name = ?, play_device_id = ?,
+                    note = ?, updated_at = datetime('now')
+                WHERE id = ?
                 """,
-                (collection_row["id"], item_id, game_id),
+                (
+                    key,
+                    title,
+                    make_sort_title(title),
+                    status or None,
+                    list_name,
+                    list_name,
+                    play_device_id,
+                    (data.get("note") or "").strip() or None,
+                    game_id,
+                ),
             )
+            connection.execute(
+                "UPDATE title_aliases SET identity_key = ? WHERE game_id = ?",
+                (key, game_id),
+            )
+            set_game_platforms(connection, game_id, systems)
+
+            library_item_id = (data.get("library_item_id") or "").strip()
+            if library_item_id:
+                try:
+                    item_id = int(library_item_id)
+                except ValueError as exc:
+                    raise FormError("Could not update the collection.") from exc
+                collection = (data.get("collection") or "").strip()
+                collection_row = connection.execute(
+                    "SELECT id FROM library_collections WHERE name = ?",
+                    (collection,),
+                ).fetchone()
+                if not collection_row:
+                    raise FormError("Choose a valid collection.")
+                duplicate = connection.execute(
+                    """
+                    SELECT id FROM library_items
+                    WHERE game_id = ? AND collection_id = ? AND id <> ?
+                    """,
+                    (game_id, collection_row["id"], item_id),
+                ).fetchone()
+                if duplicate:
+                    raise FormError("That game is already in that collection.")
+                connection.execute(
+                    """
+                    UPDATE library_items
+                    SET collection_id = ?
+                    WHERE id = ? AND game_id = ?
+                    """,
+                    (collection_row["id"], item_id, game_id),
+                )
+    except FormError as exc:
+        context = _game_detail_context(
+            request,
+            game_id,
+            form_values=data,
+        )
+        context["error"] = str(exc)
+        return templates.TemplateResponse(
+            request,
+            "game_detail_modal.html",
+            context,
+            status_code=400,
+        )
 
     return RedirectResponse(
         safe_return_to(data.get("return_to"), f"/games/{game_id}"),

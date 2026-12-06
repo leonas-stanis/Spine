@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}{{ form_title }} · Games{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{{ form_title }}</h1>
+    <p class="muted">Queue one or more titles, then add them to the wishlist together.</p>
+  </div>
+</div>
+
+<div class="form-card">
+  {% include "_add_wishlist_titles_form.html" %}
+</div>
+{% endblock %}

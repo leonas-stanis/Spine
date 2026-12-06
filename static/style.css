@@ -1059,6 +1059,48 @@ dialog.modal::backdrop {
   width: min(960px, 94vw);
 }
 
+.art-modal {
+  width: min(780px, 94vw);
+}
+
+.art-modal-body {
+  padding: 18px 22px 24px;
+}
+
+.art-mode-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.art-mode-tabs .sort-pill {
+  min-height: 0;
+  padding: 6px 12px;
+  cursor: pointer;
+}
+
+.art-modal .grid-picker {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.art-igdb-preview {
+  display: flex;
+  justify-content: center;
+  margin: 12px 0;
+}
+
+.art-igdb-preview img {
+  width: 220px;
+  max-width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+}
+
 .detail-modal-body {
   padding: 18px 22px 24px;
 }
@@ -1096,6 +1138,10 @@ body:has(dialog[open]) .site-header {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 14px;
+}
+
+.detail-edit-title {
+  margin-bottom: 14px;
 }
 
 .game-note {

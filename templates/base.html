@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0d0609">
   <title>{% block title %}Games{% endblock %}</title>
   <script src="/static/prefs.js?v=20261206-6"></script>
-  <link rel="stylesheet" href="/static/style.css?v=20261206-24">
+  <link rel="stylesheet" href="/static/style.css?v=20261206-26">
   <script>
     (() => {
       try {
@@ -113,6 +113,43 @@
     <div class="modal-body"></div>
   </dialog>
 
+  <dialog id="art-modal" class="modal art-modal">
+    <div class="modal-body">
+      <div class="modal-head">
+        <h2>Cover art</h2>
+        <button type="button" class="modal-close" data-close-art aria-label="Close">×</button>
+      </div>
+      <div class="art-modal-body">
+        <div class="art-mode-tabs">
+          <button type="button" class="sort-pill active" data-art-mode="sgdb">SteamGridDB</button>
+          <button type="button" class="sort-pill" data-art-mode="igdb">IGDB</button>
+        </div>
+
+        <div data-art-panel="sgdb">
+          <div data-grid-picker data-grid-game-id="" data-grid-base="" data-grid-title="">
+            <div class="grid-picker-search">
+              <input
+                type="search"
+                data-grid-query
+                placeholder="Search SteamGridDB…"
+                aria-label="Search SteamGridDB"
+              >
+              <button type="button" class="button secondary" data-grid-search>Search</button>
+            </div>
+            <p class="field-help" data-grid-status></p>
+            <div class="grid-picker-results" data-grid-results></div>
+          </div>
+        </div>
+
+        <div data-art-panel="igdb" hidden>
+          <p class="field-help" data-art-igdb-status></p>
+          <div class="art-igdb-preview" data-art-igdb-preview></div>
+          <button type="button" class="button" data-art-igdb-save hidden>Use this cover</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
   <div id="chip-popover" class="popover" hidden>
     <div class="popover-list"></div>
     <div class="popover-add" hidden>
@@ -123,6 +160,6 @@
   </div>
 
   <script id="chip-options" type="application/json">{{ (chip_options if chip_options is defined else {})|tojson }}</script>
-  <script src="/static/app.js?v=20261206-18" defer></script>
+  <script src="/static/app.js?v=20261206-22" defer></script>
 </body>
 </html>

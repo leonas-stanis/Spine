@@ -66,6 +66,10 @@ CREATE TABLE game_covers (
     width        INTEGER,
     height       INTEGER,
     sgdb_game_id INTEGER,
+    source       TEXT,
+    steam_app_id INTEGER,
+    igdb_game_id INTEGER,
+    igdb_slug    TEXT,
     fetched_at   TEXT NOT NULL DEFAULT (datetime('now'))
 );
 

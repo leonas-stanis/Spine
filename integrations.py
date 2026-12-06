@@ -5,6 +5,7 @@ import json
 import os
 import re
 import threading
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -19,11 +20,20 @@ load_env()
 
 SGDB_BASE_URL = "https://www.steamgriddb.com/api/v2"
 STEAM_BASE_URL = "https://store.steampowered.com/api"
+STEAM_ASSET_BASE_URL = "https://shared.cloudflare.steamstatic.com/store_item_assets"
+IGDB_BASE_URL = "https://api.igdb.com/v4"
+TWITCH_TOKEN_URL = "https://id.twitch.tv/oauth2/token"
+IGDB_IMAGE_BASE_URL = "https://images.igdb.com/igdb/image/upload"
 WIKIPEDIA_BASE_URL = "https://en.wikipedia.org"
 USER_AGENT = "GamesProjectAIV/0.1"
 
 _cache: dict[tuple[str, str], dict[str, Any]] = {}
 _cache_lock = threading.Lock()
+_igdb_token_lock = threading.Lock()
+_igdb_rate_lock = threading.Lock()
+_igdb_token = ""
+_igdb_token_expires = 0.0
+_igdb_last_request = 0.0
 
 
 class IntegrationError(RuntimeError):
@@ -35,13 +45,21 @@ def _get_json(
     headers: dict[str, str] | None = None,
     service: str = "The online service",
     allow_404: bool = False,
+    *,
+    method: str = "GET",
+    data: bytes | None = None,
 ) -> Any:
     request_headers = {
         "User-Agent": USER_AGENT,
         "Accept": "application/json",
         **(headers or {}),
     }
-    request = urllib.request.Request(url, headers=request_headers)
+    request = urllib.request.Request(
+        url,
+        headers=request_headers,
+        data=data,
+        method=method,
+    )
     try:
         with urllib.request.urlopen(request, timeout=12) as response:
             return json.loads(response.read().decode("utf-8"))
@@ -275,13 +293,177 @@ def _strip_html(value: str) -> str:
     return re.sub(r"\s+", " ", html.unescape(text)).strip()
 
 
-def _fetch_description(title: str) -> dict[str, Any]:
+def _steam_search_item(title: str) -> dict[str, Any] | None:
     search_url = (
         f"{STEAM_BASE_URL}/storesearch/?term={urllib.parse.quote(title, safe='')}"
         "&l=english&cc=US"
     )
     search = _get_json(search_url, service="Steam")
-    item = _best_match(search.get("items") or [], title)
+    return _best_match(search.get("items") or [], title)
+
+
+def _url_is_image(url: str) -> bool:
+    request = urllib.request.Request(
+        url,
+        headers={"User-Agent": USER_AGENT},
+        method="HEAD",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=12) as response:
+            content_type = response.headers.get("Content-Type") or ""
+            return response.status == 200 and content_type.startswith("image/")
+    except (urllib.error.HTTPError, urllib.error.URLError):
+        return False
+
+
+def _fetch_steam_capsule(title: str) -> dict[str, Any]:
+    item = _steam_search_item(title)
+    if item is None:
+        return {
+            "status": "not-found",
+            "message": "No matching Steam store page was found for this title.",
+        }
+
+    app_id = item["id"]
+    assets = [
+        ("library_600x900.jpg", 600, 900),
+        ("library_600x900_2x.jpg", 1200, 1800),
+        ("library_hero.jpg", 1920, 620),
+        ("header.jpg", 460, 215),
+        ("capsule_616x353.jpg", 616, 353),
+    ]
+    for asset, width, height in assets:
+        url = f"{STEAM_ASSET_BASE_URL}/steam/apps/{app_id}/{asset}"
+        if not _url_is_image(url):
+            continue
+        return {
+            "status": "ok",
+            "url": url,
+            "thumb": url,
+            "width": width,
+            "height": height,
+            "score": 0,
+            "author": "",
+            "game_name": item.get("name") or title,
+            "game_id": None,
+            "steam_app_id": app_id,
+            "source": "steam",
+        }
+
+    return {
+        "status": "not-found",
+        "message": "No Steam capsule art is available for this title.",
+    }
+
+
+def fetch_steam_capsule(title: str) -> dict[str, Any]:
+    return _cached(
+        ("steam-capsule", title),
+        lambda: _safe(lambda: _fetch_steam_capsule(title)),
+    )
+
+
+def _igdb_access_token(client_id: str, client_secret: str) -> str:
+    global _igdb_token, _igdb_token_expires
+
+    now = time.time()
+    with _igdb_token_lock:
+        if _igdb_token and now < _igdb_token_expires - 60:
+            return _igdb_token
+        url = (
+            f"{TWITCH_TOKEN_URL}?client_id={urllib.parse.quote(client_id, safe='')}"
+            f"&client_secret={urllib.parse.quote(client_secret, safe='')}"
+            "&grant_type=client_credentials"
+        )
+        payload = _get_json(url, service="Twitch", method="POST")
+        token = str(payload.get("access_token") or "")
+        if not token:
+            raise IntegrationError("Twitch did not return an access token.")
+        expires_in = float(payload.get("expires_in") or 0)
+        _igdb_token = token
+        _igdb_token_expires = time.time() + expires_in
+        return token
+
+
+def _igdb_throttle() -> None:
+    global _igdb_last_request
+
+    with _igdb_rate_lock:
+        elapsed = time.monotonic() - _igdb_last_request
+        if elapsed < 0.26:
+            time.sleep(0.26 - elapsed)
+        _igdb_last_request = time.monotonic()
+
+
+def _fetch_igdb_cover(title: str) -> dict[str, Any]:
+    client_id = (os.environ.get("TWITCH_CLIENT_ID") or "").strip()
+    client_secret = (os.environ.get("TWITCH_CLIENT_SECRET") or "").strip()
+    if not client_id or not client_secret:
+        return {
+            "status": "missing-key",
+            "message": (
+                "Set TWITCH_CLIENT_ID and TWITCH_CLIENT_SECRET to load "
+                "IGDB cover art."
+            ),
+        }
+
+    token = _igdb_access_token(client_id, client_secret)
+    escaped = title.replace("\\", "\\\\").replace('"', '\\"')
+    body = (
+        f'search "{escaped}"; '
+        "fields name,slug,cover.image_id; "
+        "limit 5;"
+    )
+    _igdb_throttle()
+    results = _get_json(
+        f"{IGDB_BASE_URL}/games",
+        {
+            "Client-ID": client_id,
+            "Authorization": f"Bearer {token}",
+            "Content-Type": "text/plain",
+        },
+        service="IGDB",
+        method="POST",
+        data=body.encode("utf-8"),
+    )
+    if not isinstance(results, list):
+        raise IntegrationError("IGDB returned an unexpected response.")
+
+    for game in _ranked_matches(results, title)[:5]:
+        cover = game.get("cover") or {}
+        image_id = cover.get("image_id")
+        if not image_id:
+            continue
+        return {
+            "status": "ok",
+            "url": f"{IGDB_IMAGE_BASE_URL}/t_cover_big_2x/{image_id}.jpg",
+            "thumb": f"{IGDB_IMAGE_BASE_URL}/t_cover_big/{image_id}.jpg",
+            "width": 528,
+            "height": 748,
+            "score": 0,
+            "author": "",
+            "game_name": game.get("name") or title,
+            "game_id": None,
+            "igdb_game_id": game.get("id"),
+            "igdb_slug": game.get("slug"),
+            "source": "igdb",
+        }
+
+    return {
+        "status": "not-found",
+        "message": "No matching IGDB cover was found for this title.",
+    }
+
+
+def fetch_igdb_cover(title: str) -> dict[str, Any]:
+    return _cached(
+        ("igdb-cover", title),
+        lambda: _safe(lambda: _fetch_igdb_cover(title)),
+    )
+
+
+def _fetch_description(title: str) -> dict[str, Any]:
+    item = _steam_search_item(title)
     if item is None:
         return {
             "status": "not-found",

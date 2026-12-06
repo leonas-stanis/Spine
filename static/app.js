@@ -6,6 +6,7 @@
   const statsModal = document.getElementById("stats-modal");
   const listStatsModal = document.getElementById("list-stats-modal");
   const detailModal = document.getElementById("detail-modal");
+  const artModal = document.getElementById("art-modal");
   const detailModalBody = detailModal ? detailModal.querySelector(".modal-body") : null;
   const deleteTitle = document.getElementById("delete-modal-title");
   const deleteMessage = document.getElementById("delete-modal-message");
@@ -249,6 +250,20 @@
       );
     }
 
+    let coverBase = row.dataset.coverBase || "";
+    if (!coverBase && row.dataset.detailUrl) {
+      const coverMatch = /\/games\/(\d+)/.exec(row.dataset.detailUrl);
+      if (coverMatch) coverBase = `/games/${coverMatch[1]}`;
+    }
+    if (coverBase) {
+      addMenuAction("Search SteamGridDB…", () =>
+        openCoverArt(coverBase, title, "sgdb")
+      );
+      addMenuAction("Pull IGDB cover", () =>
+        openCoverArt(coverBase, title, "igdb")
+      );
+    }
+
     if (row.dataset.editUrl) {
       addMenuAction("Edit", () => openModal(row.dataset.editUrl));
     }
@@ -326,6 +341,7 @@
     if (statsModal && statsModal.open) statsModal.close();
     if (listStatsModal && listStatsModal.open) listStatsModal.close();
     if (detailModal && detailModal.open) detailModal.close();
+    if (artModal && artModal.open) artModal.close();
   });
 
   async function openModal(url) {
@@ -380,6 +396,39 @@
       detailRequestId += 1;
       if (detailModalBody) detailModalBody.innerHTML = "";
     });
+    detailModal.addEventListener("submit", async (event) => {
+      const form = event.target.closest("form[data-game-detail-form]");
+      if (!form) return;
+      event.preventDefault();
+      const submit = form.querySelector('button[type="submit"]');
+      if (submit) submit.disabled = true;
+      try {
+        const response = await fetch(form.action, {
+          method: "POST",
+          body: new FormData(form),
+          headers: { "X-Requested-With": "XMLHttpRequest" },
+        });
+        if (response.redirected) {
+          window.location.href = response.url;
+          return;
+        }
+        const html = await response.text();
+        if (detailModal.open && detailModalBody) {
+          detailModalBody.innerHTML = html;
+        } else if (submit) {
+          submit.disabled = false;
+        }
+      } catch (error) {
+        if (submit) submit.disabled = false;
+        showToast("Could not save changes.");
+      }
+    });
+  }
+
+  if (artModal) {
+    artModal.addEventListener("click", (event) => {
+      if (event.target === artModal) artModal.close();
+    });
   }
 
   if (deleteModal) {
@@ -420,6 +469,9 @@
     }
     if (event.target.closest("[data-close-detail]") && detailModal && detailModal.open) {
       detailModal.close();
+    }
+    if (event.target.closest("[data-close-art]") && artModal && artModal.open) {
+      artModal.close();
     }
     const detailLink = event.target.closest("a[data-game-detail]");
     if (
@@ -1019,14 +1071,15 @@
   }
 
   async function loadGridOptions(picker, query) {
-    const gameId = picker.dataset.gridGameId;
+    const base =
+      picker.dataset.gridBase || `/games/${picker.dataset.gridGameId}`;
     const results = picker.querySelector("[data-grid-results]");
-    if (!gameId || !results) return;
+    if (!base || !results) return;
     results.innerHTML = "";
     setGridStatus(picker, "Loading…");
     try {
       const response = await fetch(
-        `/games/${gameId}/grids?q=${encodeURIComponent(query || "")}`
+        `${base}/grids?q=${encodeURIComponent(query || "")}`
       );
       const data = await response.json();
       if (!response.ok || data.status !== "ok") {
@@ -1074,7 +1127,8 @@
   async function saveGridChoice(button) {
     const picker = button.closest("[data-grid-picker]");
     if (!picker) return;
-    const gameId = picker.dataset.gridGameId;
+    const base =
+      picker.dataset.gridBase || `/games/${picker.dataset.gridGameId}`;
     const body = new URLSearchParams({
       url: button.dataset.gridUrl || "",
       thumb: button.dataset.gridThumb || "",
@@ -1084,7 +1138,7 @@
     });
     setGridStatus(picker, "Saving…");
     try {
-      const response = await fetch(`/games/${gameId}/cover`, {
+      const response = await fetch(`${base}/cover`, {
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         body,
@@ -1126,13 +1180,137 @@
       picker
         .querySelectorAll(".grid-choice")
         .forEach((choice) => choice.classList.toggle("selected", choice === button));
+      updateRowCover(base, data.thumb || data.url);
       setGridStatus(picker, "Saved.");
     } catch (error) {
       setGridStatus(picker, "Could not save this cover.");
     }
   }
 
+  function updateRowCover(base, url) {
+    document
+      .querySelectorAll(
+        `[data-cover-base="${base}"], [data-detail-url="${base}"]`
+      )
+      .forEach((row) => {
+        const image = row.querySelector(".capsule-cover img");
+        if (!image) return;
+        image.addEventListener(
+          "load",
+          () => {
+            image.classList.remove("is-loading");
+            image.classList.add("is-loaded");
+          },
+          { once: true }
+        );
+        image.src = url;
+      });
+  }
+
+  function setArtMode(mode) {
+    if (!artModal) return;
+    artModal.dataset.mode = mode;
+    artModal.querySelectorAll("[data-art-mode]").forEach((button) => {
+      button.classList.toggle("active", button.dataset.artMode === mode);
+    });
+    artModal.querySelectorAll("[data-art-panel]").forEach((panel) => {
+      panel.hidden = panel.dataset.artPanel !== mode;
+    });
+    if (mode === "igdb") loadIgdbCover();
+  }
+
+  async function loadIgdbCover() {
+    if (!artModal) return;
+    const base = artModal.dataset.artBase;
+    const status = artModal.querySelector("[data-art-igdb-status]");
+    const preview = artModal.querySelector("[data-art-igdb-preview]");
+    const save = artModal.querySelector("[data-art-igdb-save]");
+    if (!base || !status || !preview || !save) return;
+    preview.replaceChildren();
+    save.hidden = true;
+    save.disabled = false;
+    status.textContent = "Loading…";
+    try {
+      const response = await fetch(`${base}/igdb-cover`);
+      const data = await response.json();
+      if (!response.ok || data.status !== "ok") {
+        status.textContent = data.message || "No IGDB cover was found.";
+        return;
+      }
+      const image = document.createElement("img");
+      image.src = data.thumb || data.url;
+      image.alt = `${artModal.dataset.title || "Game"} IGDB cover`;
+      preview.append(image);
+      save.hidden = false;
+      status.textContent = `IGDB cover for ${data.game_name || artModal.dataset.title}`;
+    } catch (error) {
+      status.textContent = "Could not load an IGDB cover.";
+    }
+  }
+
+  async function saveIgdbCover(button) {
+    if (!artModal) return;
+    const base = artModal.dataset.artBase;
+    const status = artModal.querySelector("[data-art-igdb-status]");
+    if (!base || !status) return;
+    button.disabled = true;
+    status.textContent = "Saving…";
+    try {
+      const response = await fetch(`${base}/igdb-cover`, {
+        method: "POST",
+      });
+      const data = await response.json();
+      if (!response.ok || data.status !== "ok") {
+        status.textContent = data.message || "Could not save this cover.";
+        button.disabled = false;
+        return;
+      }
+      button.hidden = true;
+      updateRowCover(base, data.thumb || data.url);
+      status.textContent = "Saved.";
+    } catch (error) {
+      status.textContent = "Could not save this cover.";
+      button.disabled = false;
+    }
+  }
+
+  function openCoverArt(base, title, mode) {
+    if (!artModal) return;
+    const picker = artModal.querySelector("[data-grid-picker]");
+    const query = artModal.querySelector("[data-grid-query]");
+    const results = artModal.querySelector("[data-grid-results]");
+    const status = artModal.querySelector("[data-grid-status]");
+    artModal.dataset.artBase = base;
+    artModal.dataset.title = title || "";
+    if (picker) {
+      picker.dataset.gridBase = base;
+      picker.dataset.gridGameId = "";
+      picker.dataset.gridTitle = title || "";
+      picker.dataset.loaded = "";
+    }
+    if (query) query.value = title || "";
+    if (results) results.replaceChildren();
+    if (status) status.textContent = "";
+    artModal.showModal();
+    setArtMode(mode);
+    if (mode === "sgdb" && picker) {
+      loadGridOptions(picker, title || "");
+    }
+  }
+
   document.addEventListener("click", (event) => {
+    const modeButton = event.target.closest("[data-art-mode]");
+    if (modeButton) {
+      setArtMode(modeButton.dataset.artMode);
+      return;
+    }
+
+    const igdbSave = event.target.closest("[data-art-igdb-save]");
+    if (igdbSave) {
+      saveIgdbCover(igdbSave);
+      return;
+    }
+
     const toggle = event.target.closest("[data-grid-picker-toggle]");
     if (toggle) {
       const artContainer = toggle.closest("[data-game-detail]");

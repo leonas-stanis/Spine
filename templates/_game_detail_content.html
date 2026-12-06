@@ -31,7 +31,15 @@
         </a>
         <p class="detail-credit">
           Cover from
-          {% if media.grid.game_id %}
+          {% if media.grid.source == "steam" %}
+            <a href="https://store.steampowered.com/app/{{ media.grid.steam_app_id }}/" target="_blank" rel="noopener">Steam</a>
+          {% elif media.grid.source == "igdb" %}
+            {% if media.grid.igdb_slug %}
+              <a href="https://www.igdb.com/games/{{ media.grid.igdb_slug }}" target="_blank" rel="noopener">IGDB</a>
+            {% else %}
+              IGDB
+            {% endif %}
+          {% elif media.grid.game_id %}
             <a href="https://www.steamgriddb.com/game/{{ media.grid.game_id }}" target="_blank" rel="noopener">SteamGridDB</a>
           {% else %}
             SteamGridDB
@@ -93,7 +101,8 @@
   <div
     class="grid-picker"
     data-grid-picker
-    data-grid-game-id="{{ game["id"] }}"
+      data-grid-game-id="{{ game["id"] }}"
+      data-grid-base="/games/{{ game["id"] }}"
     data-grid-title="{{ game["canonical_title"] }}"
     hidden
   >

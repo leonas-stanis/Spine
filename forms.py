@@ -245,6 +245,29 @@ def wishlist_form_context(
     }
 
 
+def wishlist_add_titles_form_context(
+    connection: sqlite3.Connection,
+    *,
+    values: dict[str, str] | None = None,
+) -> dict[str, Any]:
+    values = values or {}
+    selected_platform = values.get("platform", "") or "Steam"
+    queued_titles = [
+        line.strip()
+        for line in values.get("titles", "").splitlines()
+        if line.strip()
+    ]
+    return {
+        "form_title": "Add wishlist titles",
+        "platform_options": PLATFORM_OPTIONS,
+        "selected_platform": selected_platform,
+        "queued_titles": queued_titles,
+        "game_titles": game_titles(connection),
+        "active_tab": "wishlists",
+        "cancel_url": "/wishlists",
+    }
+
+
 def cart_form_context(
     connection: sqlite3.Connection,
     *,

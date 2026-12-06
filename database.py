@@ -197,6 +197,10 @@ def db_connect() -> sqlite3.Connection:
             width        INTEGER,
             height       INTEGER,
             sgdb_game_id INTEGER,
+            source       TEXT,
+            steam_app_id INTEGER,
+            igdb_game_id INTEGER,
+            igdb_slug    TEXT,
             fetched_at   TEXT NOT NULL DEFAULT (datetime('now'))
         )
         """
@@ -209,6 +213,14 @@ def db_connect() -> sqlite3.Connection:
         connection.execute("ALTER TABLE game_covers ADD COLUMN thumb TEXT")
     if "sgdb_game_id" not in cover_columns:
         connection.execute("ALTER TABLE game_covers ADD COLUMN sgdb_game_id INTEGER")
+    if "source" not in cover_columns:
+        connection.execute("ALTER TABLE game_covers ADD COLUMN source TEXT")
+    if "steam_app_id" not in cover_columns:
+        connection.execute("ALTER TABLE game_covers ADD COLUMN steam_app_id INTEGER")
+    if "igdb_game_id" not in cover_columns:
+        connection.execute("ALTER TABLE game_covers ADD COLUMN igdb_game_id INTEGER")
+    if "igdb_slug" not in cover_columns:
+        connection.execute("ALTER TABLE game_covers ADD COLUMN igdb_slug TEXT")
     connection.execute(
         """
         CREATE TABLE IF NOT EXISTS wishlist_covers (
