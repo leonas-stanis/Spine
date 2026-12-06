@@ -1,0 +1,10 @@
+<div class="library-toolbar capsule-toolbar">
+  <span class="muted small">Sort by</span>
+  <div class="library-sorts">
+    {% for key, label in sort_labels %}
+      <a class="sort-pill{% if sort == key %} active{% endif %}" href="{{ sort_links[key] }}">
+        {{ label }}{% if sort == key %} <span>{{ "▲" if dir == "asc" else "▼" }}</span>{% endif %}
+      </a>
+    {% endfor %}
+  </div>
+</div>

@@ -25,6 +25,7 @@ from validation import FormError
 from web import (
     build_order_by,
     build_sort_links,
+    build_view_links,
     chip_json,
     game_search,
     is_ajax,
@@ -39,6 +40,10 @@ def libraries(request: Request):
     q = request.query_params.get("q", "").strip()
     collection = request.query_params.get("collection", "").strip()
     error = request.query_params.get("error", "").strip()
+    view = request.query_params.get("view", "capsule")
+    if view not in {"table", "capsule"}:
+        view = "capsule"
+    view_links = build_view_links(request)
     sort, direction = parse_sort(request, LIBRARY_SORTS, "collection", "asc")
     order_by = build_order_by(LIBRARY_SORTS[sort], direction, "g.sort_title ASC")
 
@@ -53,7 +58,7 @@ def libraries(request: Request):
 
     sort_links = build_sort_links(
         "/libraries",
-        {"q": q, "collection": collection},
+        {"q": q, "collection": collection, "view": view},
         LIBRARY_SORTS,
         sort,
         direction,
@@ -109,6 +114,8 @@ def libraries(request: Request):
             "sort": sort,
             "dir": direction,
             "sort_links": sort_links,
+            "view": view,
+            "view_links": view_links,
         },
     )
 

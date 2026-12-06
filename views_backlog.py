@@ -30,6 +30,7 @@ from validation import FormError
 from web import (
     build_order_by,
     build_sort_links,
+    build_view_links,
     chip_json,
     game_search,
     is_ajax,
@@ -46,9 +47,19 @@ def backlog(request: Request):
     status = request.query_params.get("status", "").strip()
     if status not in {value for value, _label in BACKLOG_STATUS_OPTIONS}:
         status = ""
+    view = request.query_params.get("view", "table")
+    if view not in {"table", "capsule"}:
+        view = "table"
+    view_links = build_view_links(request)
     sort, direction = parse_sort(request, BACKLOG_SORTS, "status", "asc")
     order_by = build_order_by(BACKLOG_SORTS[sort], direction, "g.sort_title ASC")
-    sort_links = build_sort_links("/backlog", {"q": q, "status": status}, BACKLOG_SORTS, sort, direction)
+    sort_links = build_sort_links(
+        "/backlog",
+        {"q": q, "status": status, "view": view},
+        BACKLOG_SORTS,
+        sort,
+        direction,
+    )
 
     search_sql, params = game_search(q)
     status_sql, status_params = status_filter(status)
@@ -90,6 +101,8 @@ def backlog(request: Request):
             "sort_links": sort_links,
             "stats": stats,
             "open_stats": request.query_params.get("stats") == "1",
+            "view": view,
+            "view_links": view_links,
         },
     )
 
@@ -99,9 +112,19 @@ def completed(request: Request):
     status = request.query_params.get("status", "").strip()
     if status not in {value for value, _label in COMPLETED_STATUS_OPTIONS}:
         status = ""
+    view = request.query_params.get("view", "table")
+    if view not in {"table", "capsule"}:
+        view = "table"
+    view_links = build_view_links(request)
     sort, direction = parse_sort(request, BACKLOG_SORTS, "status", "asc")
     order_by = build_order_by(BACKLOG_SORTS[sort], direction, "g.sort_title ASC")
-    sort_links = build_sort_links("/completed", {"q": q, "status": status}, BACKLOG_SORTS, sort, direction)
+    sort_links = build_sort_links(
+        "/completed",
+        {"q": q, "status": status, "view": view},
+        BACKLOG_SORTS,
+        sort,
+        direction,
+    )
 
     search_sql, params = game_search(q)
     status_sql, status_params = status_filter(status)
@@ -143,6 +166,8 @@ def completed(request: Request):
             "sort_links": sort_links,
             "stats": stats,
             "open_stats": request.query_params.get("stats") == "1",
+            "view": view,
+            "view_links": view_links,
         },
     )
 

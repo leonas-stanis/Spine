@@ -111,6 +111,21 @@ def parse_sort(
     return sort, direction
 
 
+def build_view_links(request: Request) -> dict[str, str]:
+    path = request.url.path
+    params = {
+        name: value
+        for name, value in request.query_params.items()
+        if name != "view" and value
+    }
+    links: dict[str, str] = {}
+    for name in ("table", "capsule"):
+        query = dict(params)
+        query["view"] = name
+        links[name] = f"{path}?{urlencode(query)}"
+    return links
+
+
 def build_sort_links(
     path: str,
     base_params: dict[str, str],

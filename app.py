@@ -59,6 +59,7 @@ from views_purchases import (
     update_purchase_statistics,
 )
 from views_wishlists import (
+    wishlist_cover,
     wishlists,
     wishlists_create,
     wishlists_delete,
@@ -114,6 +115,7 @@ routes = [
     Route("/wishlists", wishlists),
     Route("/wishlists/new", wishlists_new),
     Route("/wishlists/new", wishlists_create, methods=["POST"]),
+    Route("/wishlists/{wishlist_id:int}/cover", wishlist_cover),
     Route("/wishlists/{item_id:int}/edit", wishlists_edit),
     Route("/wishlists/{item_id:int}/edit", wishlists_update, methods=["POST"]),
     Route("/wishlists/{item_id:int}/move-to-cart", wishlists_move_to_cart, methods=["POST"]),

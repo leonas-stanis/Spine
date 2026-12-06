@@ -5,6 +5,7 @@ DROP TABLE IF EXISTS import_runs;
 DROP TABLE IF EXISTS import_issues;
 DROP TABLE IF EXISTS app_settings;
 DROP TABLE IF EXISTS cart_items;
+DROP TABLE IF EXISTS wishlist_covers;
 DROP TABLE IF EXISTS wishlist_items;
 DROP TABLE IF EXISTS purchases;
 DROP TABLE IF EXISTS library_items;
@@ -105,6 +106,14 @@ CREATE TABLE wishlist_items (
     platform_label TEXT NOT NULL,
     source_row     INTEGER NOT NULL,
     UNIQUE (raw_title, platform_label)
+);
+
+CREATE TABLE wishlist_covers (
+    wishlist_id INTEGER PRIMARY KEY REFERENCES wishlist_items(id) ON DELETE CASCADE,
+    url         TEXT NOT NULL,
+    width       INTEGER,
+    height      INTEGER,
+    fetched_at  TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
 CREATE TABLE cart_items (

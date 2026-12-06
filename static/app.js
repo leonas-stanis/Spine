@@ -1008,7 +1008,7 @@
       rowObserver.observe(row);
     });
 
-    document.querySelectorAll(".library-card").forEach((card) => {
+    document.querySelectorAll(".capsule-card").forEach((card) => {
       card.classList.add("card-reveal");
       rowObserver.observe(card);
     });

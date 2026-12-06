@@ -93,6 +93,17 @@ def db_connect() -> sqlite3.Connection:
         )
         """
     )
+    connection.execute(
+        """
+        CREATE TABLE IF NOT EXISTS wishlist_covers (
+            wishlist_id INTEGER PRIMARY KEY REFERENCES wishlist_items(id) ON DELETE CASCADE,
+            url         TEXT NOT NULL,
+            width       INTEGER,
+            height      INTEGER,
+            fetched_at  TEXT NOT NULL DEFAULT (datetime('now'))
+        )
+        """
+    )
     connection.commit()
     return connection
 

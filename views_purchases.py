@@ -22,6 +22,7 @@ from game_titles import canonical_store, clean_title
 from validation import FormError
 from web import (
     build_sort_links,
+    build_view_links,
     chip_json,
     is_ajax,
     parse_sort,
@@ -33,8 +34,18 @@ from web import (
 
 def purchases(request: Request):
     q = request.query_params.get("q", "").strip()
+    view = request.query_params.get("view", "table")
+    if view not in {"table", "capsule"}:
+        view = "table"
+    view_links = build_view_links(request)
     sort, direction = parse_sort(request, PURCHASE_SORTS, "purchased", "desc")
-    sort_links = build_sort_links("/purchases", {"q": q}, PURCHASE_SORTS, sort, direction)
+    sort_links = build_sort_links(
+        "/purchases",
+        {"q": q, "view": view},
+        PURCHASE_SORTS,
+        sort,
+        direction,
+    )
 
     direction_sql = "DESC" if direction == "desc" else "ASC"
     if sort == "purchased":
@@ -128,6 +139,8 @@ def purchases(request: Request):
             "sort": sort,
             "dir": direction,
             "sort_links": sort_links,
+            "view": view,
+            "view_links": view_links,
         },
     )
 

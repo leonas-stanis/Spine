@@ -5,10 +5,11 @@
   <div>
     <h1>Libraries</h1>
     <p class="muted">{{ rows|length }} entries</p>
-    <p class="row-hint">Click a capsule for details and editing.</p>
+    <p class="row-hint">{% if view == "capsule" %}Click a capsule for details and editing.{% else %}Right-click a row for actions. Click a row for details. Click a chip to change it.{% endif %}</p>
   </div>
   <div class="head-actions">
     <a class="button" href="/libraries/add-title" data-add-modal>Add title</a>
+    {% include "_view_toggle.html" %}
     <div class="filters">
       <input type="search" name="q" value="{{ q }}" placeholder="Search title…" aria-label="Search libraries" data-live-search>
       <select name="collection" aria-label="Filter by collection" data-auto-filter="collection">
@@ -37,32 +38,94 @@
   </div>
 </div>
 
-<div class="library-grid">
-  {% for row in rows %}
-    <article
-      class="library-card context-row"
-      data-entity="library"
-      data-title="{{ row["canonical_title"] }}"
-      data-detail-url="/games/{{ row["game_id"] }}"
-      data-edit-url="/libraries/{{ row["id"] }}/edit"
-      data-delete-url="/libraries/{{ row["id"] }}/delete"
-      title="{{ row["canonical_title"] }}"
-    >
-      <div class="library-cover">
-        {% if row["cover_url"] %}
-          <img src="{{ row["cover_url"] }}" alt="{{ row["canonical_title"] }} cover art" loading="lazy">
-        {% else %}
-          <img
-            class="is-loading"
-            data-cover-url="/games/{{ row["game_id"] }}/cover"
-            alt="{{ row["canonical_title"] }} cover art"
+{% if view == "capsule" %}
+  <div class="capsule-grid">
+    {% for row in rows %}
+      <article
+        class="capsule-card context-row"
+        data-entity="library"
+        data-title="{{ row["canonical_title"] }}"
+        data-detail-url="/games/{{ row["game_id"] }}"
+        data-edit-url="/libraries/{{ row["id"] }}/edit"
+        data-delete-url="/libraries/{{ row["id"] }}/delete"
+        title="{{ row["canonical_title"] }}"
+      >
+        <div class="capsule-cover">
+          {% if row["cover_url"] %}
+            <img src="{{ row["cover_url"] }}" alt="{{ row["canonical_title"] }} cover art" loading="lazy">
+          {% else %}
+            <img
+              class="is-loading"
+              data-cover-url="/games/{{ row["game_id"] }}/cover"
+              alt="{{ row["canonical_title"] }} cover art"
+            >
+            <span class="capsule-fallback">{{ row["canonical_title"] }}</span>
+          {% endif %}
+          <div class="capsule-shade"></div>
+          <div class="capsule-info">
+            <span class="capsule-title">{{ row["canonical_title"] }}</span>
+            <div class="capsule-meta">
+              <span class="capsule-pill">{{ row["collection"] }}</span>
+              {% if row["platforms"] %}
+                <span class="capsule-pill">{{ row["platforms"] }}</span>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      </article>
+    {% else %}
+      <p class="empty">No games matched.</p>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th><a class="sort-link{% if sort == "game" %} active{% endif %}" href="{{ sort_links["game"] }}">Game{% if sort == "game" %}<span class="sort-arrow">{{ "▲" if dir == "asc" else "▼" }}</span>{% endif %}</a></th>
+          <th><a class="sort-link{% if sort == "collection" %} active{% endif %}" href="{{ sort_links["collection"] }}">Collection{% if sort == "collection" %}<span class="sort-arrow">{{ "▲" if dir == "asc" else "▼" }}</span>{% endif %}</a></th>
+          <th><a class="sort-link{% if sort == "system" %} active{% endif %}" href="{{ sort_links["system"] }}">System{% if sort == "system" %}<span class="sort-arrow">{{ "▲" if dir == "asc" else "▼" }}</span>{% endif %}</a></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+          <tr
+            class="context-row"
+            data-entity="library"
+            data-title="{{ row["canonical_title"] }}"
+            data-detail-url="/games/{{ row["game_id"] }}"
+            data-edit-url="/libraries/{{ row["id"] }}/edit"
+            data-delete-url="/libraries/{{ row["id"] }}/delete"
           >
-          <span class="library-cover-fallback">{{ row["canonical_title"] }}</span>
-        {% endif %}
-      </div>
-    </article>
-  {% else %}
-    <p class="empty">No games matched.</p>
-  {% endfor %}
-</div>
+            <td class="title"><a href="/games/{{ row["game_id"] }}" data-game-detail>{{ row["canonical_title"] }}</a></td>
+            <td class="chip-cell">
+              <button
+                type="button"
+                class="chip"
+                data-chip-field="collection"
+                data-chip-value="{{ row["collection"] }}"
+                data-chip-url="/libraries/{{ row["id"] }}/field"
+                data-options="collections"
+                data-add="1"
+              >{{ row["collection"] }}</button>
+            </td>
+            <td class="chip-cell">
+              <button
+                type="button"
+                class="chip{% if not row["platforms"] %} chip-empty{% endif %}"
+                data-chip-field="systems"
+                data-chip-value="{{ row["platforms"] or '' }}"
+                data-chip-url="/libraries/{{ row["id"] }}/field"
+                data-options="platforms"
+                data-add="1"
+              >{{ row["platforms"] or "—" }}</button>
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="3" class="empty">No games matched.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endif %}
 {% endblock %}

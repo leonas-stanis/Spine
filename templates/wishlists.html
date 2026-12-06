@@ -1,75 +1,62 @@
 {% extends "base.html" %}
-{% block title %}Wishlists Â· Games{% endblock %}
+{% block title %}Wishlists · Games{% endblock %}
 {% block content %}
 <div class="page-head">
   <div>
     <h1>Wishlists</h1>
     <p class="muted">{{ rows|length }} items</p>
-    <p class="row-hint">Right-click an item for actions.</p>
+    <p class="row-hint">Right-click a capsule for actions. Linked games open on click.</p>
   </div>
   <div class="head-actions">
     <a class="button" href="/wishlists/new" data-add-modal>Add item</a>
     <div class="filters">
-      <input type="search" name="q" value="{{ q }}" placeholder="Search wishlistâ€¦" aria-label="Search wishlists" data-live-search>
+      <input type="search" name="q" value="{{ q }}" placeholder="Search wishlist…" aria-label="Search wishlists" data-live-search>
     </div>
   </div>
 </div>
 
-<div class="split">
-  <section class="card">
-    <div class="card-head">
-      <h2>Steam</h2>
-      <span class="count">{{ steam|length }}</span>
+{% for group in wishlist_groups %}
+  <section class="capsule-group">
+    <div class="capsule-group-head">
+      <span class="purchase-group-date">{{ group.platform }}</span>
+      <span class="purchase-group-stats">{{ group.rows|length }} item{% if group.rows|length != 1 %}s{% endif %}</span>
     </div>
-    <ul class="plain-list">
-      {% for row in steam %}
-        <li
-          class="list-row context-row"
+    <div class="capsule-grid">
+      {% for row in group.rows %}
+        <article
+          class="capsule-card context-row"
           data-entity="wishlist"
           data-title="{{ row["raw_title"] }}"
           {% if row["game_id"] %}data-detail-url="/games/{{ row["game_id"] }}"{% endif %}
           data-move-cart-url="/wishlists/{{ row["id"] }}/move-to-cart"
           data-edit-url="/wishlists/{{ row["id"] }}/edit"
           data-delete-url="/wishlists/{{ row["id"] }}/delete"
+          title="{{ row["raw_title"] }}"
         >
-          {% if row["game_id"] %}
-            <a href="/games/{{ row["game_id"] }}" data-game-detail>{{ row["raw_title"] }}</a>
-          {% else %}
-            <span>{{ row["raw_title"] }}</span>
-          {% endif %}
-        </li>
-      {% else %}
-        <li class="muted">No items matched.</li>
+          <div class="capsule-cover">
+            {% if row["cover_url"] %}
+              <img src="{{ row["cover_url"] }}" alt="{{ row["raw_title"] }} cover art" loading="lazy">
+            {% else %}
+              <img
+                class="is-loading"
+                data-cover-url="/wishlists/{{ row["id"] }}/cover"
+                alt="{{ row["raw_title"] }} cover art"
+              >
+              <span class="capsule-fallback">{{ row["raw_title"] }}</span>
+            {% endif %}
+            <div class="capsule-shade"></div>
+            <div class="capsule-info">
+              <span class="capsule-title">{{ row["raw_title"] }}</span>
+              <div class="capsule-meta">
+                <span class="capsule-pill">{{ group.platform }}</span>
+              </div>
+            </div>
+          </div>
+        </article>
       {% endfor %}
-    </ul>
-  </section>
-
-  <section class="card">
-    <div class="card-head">
-      <h2>Switch 2</h2>
-      <span class="count">{{ switch|length }}</span>
     </div>
-    <ul class="plain-list">
-      {% for row in switch %}
-        <li
-          class="list-row context-row"
-          data-entity="wishlist"
-          data-title="{{ row["raw_title"] }}"
-          {% if row["game_id"] %}data-detail-url="/games/{{ row["game_id"] }}"{% endif %}
-          data-move-cart-url="/wishlists/{{ row["id"] }}/move-to-cart"
-          data-edit-url="/wishlists/{{ row["id"] }}/edit"
-          data-delete-url="/wishlists/{{ row["id"] }}/delete"
-        >
-          {% if row["game_id"] %}
-            <a href="/games/{{ row["game_id"] }}" data-game-detail>{{ row["raw_title"] }}</a>
-          {% else %}
-            <span>{{ row["raw_title"] }}</span>
-          {% endif %}
-        </li>
-      {% else %}
-        <li class="muted">No items matched.</li>
-      {% endfor %}
-    </ul>
   </section>
-</div>
+{% else %}
+  <p class="empty">No items matched.</p>
+{% endfor %}
 {% endblock %}
