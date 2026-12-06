@@ -43,7 +43,7 @@ CREATE TABLE games (
     identity_key         TEXT NOT NULL UNIQUE,
     canonical_title      TEXT NOT NULL,
     sort_title           TEXT NOT NULL,
-    status               TEXT CHECK (status IN ('unplayed', 'playing', 'completed', 'dropped') OR status IS NULL),
+    status               TEXT CHECK (status IN ('unplayed', 'playing', 'to_play', 'completed', 'dropped') OR status IS NULL),
     status_source        TEXT,
     list_name            TEXT CHECK (list_name IN ('backlog', 'completed') OR list_name IS NULL),
     time_to_beat_minutes INTEGER,
@@ -60,11 +60,13 @@ CREATE TABLE game_platforms (
 );
 
 CREATE TABLE game_covers (
-    game_id    INTEGER PRIMARY KEY REFERENCES games(id) ON DELETE CASCADE,
-    url        TEXT NOT NULL,
-    width      INTEGER,
-    height     INTEGER,
-    fetched_at TEXT NOT NULL DEFAULT (datetime('now'))
+    game_id      INTEGER PRIMARY KEY REFERENCES games(id) ON DELETE CASCADE,
+    url          TEXT NOT NULL,
+    thumb        TEXT,
+    width        INTEGER,
+    height       INTEGER,
+    sgdb_game_id INTEGER,
+    fetched_at   TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
 CREATE TABLE title_aliases (

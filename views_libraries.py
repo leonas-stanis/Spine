@@ -79,7 +79,7 @@ def libraries(request: Request):
             g.id AS game_id,
             g.canonical_title,
             lc.name AS collection,
-            gc.url AS cover_url,
+            COALESCE(gc.thumb, gc.url) AS cover_url,
             {PLATFORMS_SUBQUERY} AS platforms
         FROM library_items li
         JOIN games g ON g.id = li.game_id

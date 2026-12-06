@@ -4,17 +4,20 @@
 <div class="page-head">
   <div>
     <h1>Wishlists</h1>
-    <p class="muted">{{ rows|length }} items</p>
+    <p class="muted"><span data-result-count>{{ rows|length }}</span> items</p>
     <p class="row-hint">Right-click a capsule for actions. Linked games open on click.</p>
   </div>
   <div class="head-actions">
     <a class="button" href="/wishlists/new" data-add-modal>Add item</a>
+    {% include "_capsule_text_toggle.html" %}
+    {% include "_capsule_columns.html" %}
     <div class="filters">
       <input type="search" name="q" value="{{ q }}" placeholder="Search wishlist…" aria-label="Search wishlists" data-live-search>
     </div>
   </div>
 </div>
 
+<div data-results>
 {% for group in wishlist_groups %}
   <section class="capsule-group">
     <div class="capsule-group-head">
@@ -59,4 +62,5 @@
 {% else %}
   <p class="empty">No items matched.</p>
 {% endfor %}
+</div>
 {% endblock %}

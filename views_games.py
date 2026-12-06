@@ -8,7 +8,12 @@ from starlette.responses import JSONResponse, RedirectResponse
 
 from config import STATUS_LABELS, templates
 from database import db, get_game, get_or_create_play_device, set_game_platforms
-from integrations import fetch_grid, get_game_media
+from integrations import (
+    fetch_description,
+    fetch_grid,
+    fetch_grid_options,
+    get_game_media,
+)
 from web import safe_return_to
 
 
@@ -18,6 +23,14 @@ def game_detail(request: Request):
         game = get_game(connection, game_id)
         if not game:
             raise HTTPException(status_code=404)
+        saved_cover = connection.execute(
+            """
+            SELECT url, thumb, width, height, sgdb_game_id
+            FROM game_covers
+            WHERE game_id = ?
+            """,
+            (game_id,),
+        ).fetchone()
         library_items = connection.execute(
             """
             SELECT li.id, lc.name AS collection
@@ -59,7 +72,21 @@ def game_detail(request: Request):
         if current_system and current_system not in platforms:
             platforms.append(current_system)
 
-    media = get_game_media(game["canonical_title"])
+    if saved_cover:
+        media = {
+            "grid": {
+                "status": "ok",
+                "url": saved_cover["url"],
+                "thumb": saved_cover["thumb"],
+                "width": int(saved_cover["width"] or 0),
+                "height": int(saved_cover["height"] or 0),
+                "game_id": saved_cover["sgdb_game_id"],
+                "author": "",
+            },
+            "description": fetch_description(game["canonical_title"]),
+        }
+    else:
+        media = get_game_media(game["canonical_title"])
     list_name = game["list_name"]
     if list_name in {"backlog", "completed"}:
         back_url = f"/{list_name}"
@@ -105,6 +132,14 @@ def game_detail(request: Request):
     )
 
 
+def _valid_cover_url(value: str) -> bool:
+    parts = urlsplit(value)
+    return (
+        parts.scheme == "https"
+        and parts.netloc in {"cdn2.steamgriddb.com", "cdn.steamgriddb.com"}
+    )
+
+
 def game_cover(request: Request):
     game_id = request.path_params["game_id"]
     with db() as connection:
@@ -112,34 +147,42 @@ def game_cover(request: Request):
         if not game:
             raise HTTPException(status_code=404)
         cover = connection.execute(
-            "SELECT url FROM game_covers WHERE game_id = ?",
+            "SELECT url, thumb FROM game_covers WHERE game_id = ?",
             (game_id,),
         ).fetchone()
-    if cover and cover["url"]:
-        return JSONResponse({"status": "ok", "url": cover["url"]})
+    if cover and (cover["thumb"] or cover["url"]):
+        return JSONResponse(
+            {"status": "ok", "url": cover["thumb"] or cover["url"]}
+        )
 
     grid = fetch_grid(game["canonical_title"])
     if grid.get("status") == "ok":
-        cover_url = grid.get("thumb") or grid["url"]
+        cover_url = grid["url"]
+        cover_thumb = grid.get("thumb") or cover_url
         with db(write=True) as connection:
             connection.execute(
                 """
-                INSERT INTO game_covers (game_id, url, width, height)
-                VALUES (?, ?, ?, ?)
+                INSERT INTO game_covers
+                    (game_id, url, thumb, width, height, sgdb_game_id)
+                VALUES (?, ?, ?, ?, ?, ?)
                 ON CONFLICT(game_id) DO UPDATE SET
                     url = excluded.url,
+                    thumb = excluded.thumb,
                     width = excluded.width,
                     height = excluded.height,
+                    sgdb_game_id = excluded.sgdb_game_id,
                     fetched_at = datetime('now')
                 """,
                 (
                     game_id,
                     cover_url,
+                    cover_thumb,
                     grid.get("width"),
                     grid.get("height"),
+                    grid.get("game_id"),
                 ),
             )
-        return JSONResponse({"status": "ok", "url": cover_url})
+        return JSONResponse({"status": "ok", "url": cover_thumb})
 
     return JSONResponse(
         {
@@ -147,6 +190,62 @@ def game_cover(request: Request):
             "message": grid.get("message") or "",
         }
     )
+
+
+def game_grids(request: Request):
+    game_id = request.path_params["game_id"]
+    with db() as connection:
+        game = get_game(connection, game_id)
+    if not game:
+        raise HTTPException(status_code=404)
+    query = request.query_params.get("q", "").strip()
+    return JSONResponse(fetch_grid_options(query or game["canonical_title"]))
+
+
+async def game_cover_save(request: Request):
+    game_id = request.path_params["game_id"]
+    form = await request.form()
+    url = str(form.get("url") or "").strip()
+    thumb = str(form.get("thumb") or "").strip() or url
+    if not _valid_cover_url(url) or not _valid_cover_url(thumb):
+        raise HTTPException(status_code=400)
+
+    def parse_int(name: str) -> int | None:
+        raw = str(form.get(name) or "").strip()
+        if not raw:
+            return None
+        try:
+            return int(raw)
+        except ValueError:
+            return None
+
+    with db(write=True) as connection:
+        game = get_game(connection, game_id)
+        if not game:
+            raise HTTPException(status_code=404)
+        connection.execute(
+            """
+            INSERT INTO game_covers
+                (game_id, url, thumb, width, height, sgdb_game_id)
+            VALUES (?, ?, ?, ?, ?, ?)
+            ON CONFLICT(game_id) DO UPDATE SET
+                url = excluded.url,
+                thumb = excluded.thumb,
+                width = excluded.width,
+                height = excluded.height,
+                sgdb_game_id = excluded.sgdb_game_id,
+                fetched_at = datetime('now')
+            """,
+            (
+                game_id,
+                url,
+                thumb,
+                parse_int("width"),
+                parse_int("height"),
+                parse_int("sgdb_game_id"),
+            ),
+        )
+    return JSONResponse({"status": "ok", "url": url, "thumb": thumb})
 
 
 async def game_details_update(request: Request):

@@ -85,6 +85,36 @@ def backlog(request: Request):
         chip_options = game_chip_options(connection, "backlog")
         stats = game_list_statistics(connection, "backlog")
 
+    grouped: dict[str, list] = {}
+    for row in rows:
+        grouped.setdefault(row["status"] or "", []).append(row)
+    status_order = {
+        value: index for index, (value, _label) in enumerate(BACKLOG_STATUS_OPTIONS)
+    }
+    backlog_groups = []
+    for status_value, items in grouped.items():
+        times = [
+            int(item["time_to_beat_minutes"])
+            for item in items
+            if item["time_to_beat_minutes"] is not None
+        ]
+        backlog_groups.append(
+            {
+                "status": status_value,
+                "label": STATUS_LABELS.get(status_value, "No status"),
+                "rows": items,
+                "count": len(items),
+                "total_minutes": sum(times),
+                "average_minutes": round(sum(times) / len(times)) if times else 0,
+            }
+        )
+    backlog_groups.sort(key=lambda group: status_order.get(group["status"], 99))
+    if sort == "status":
+        backlog_groups.sort(
+            key=lambda group: (group["status"] or "").casefold(),
+            reverse=direction == "desc",
+        )
+
     return templates.TemplateResponse(
         request,
         "backlog.html",
@@ -92,6 +122,7 @@ def backlog(request: Request):
             "request": request,
             "active_tab": "backlog",
             "rows": rows,
+            "backlog_groups": backlog_groups,
             "q": q,
             "status": status,
             "status_options": BACKLOG_STATUS_OPTIONS,

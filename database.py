@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import csv
 import sqlite3
+import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import date, datetime
@@ -70,6 +71,110 @@ def resolve_title(raw_title: str, source: str | None = None) -> str:
     return GLOBAL_ALIASES.get(title, title)
 
 
+_status_schema_lock = threading.Lock()
+
+
+def _ensure_status_schema(connection: sqlite3.Connection) -> None:
+    row = connection.execute(
+        "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'games'"
+    ).fetchone()
+    if not row or "'to_play'" in (row["sql"] or ""):
+        return
+
+    with _status_schema_lock:
+        row = connection.execute(
+            "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'games'"
+        ).fetchone()
+        if not row or "'to_play'" in (row["sql"] or ""):
+            return
+
+        index_sql = [
+            item["sql"]
+            for item in connection.execute(
+                """
+                SELECT sql FROM sqlite_master
+                WHERE type = 'index' AND tbl_name = 'games' AND sql IS NOT NULL
+                """
+            )
+        ]
+        trigger_sql = [
+            item["sql"]
+            for item in connection.execute(
+                """
+                SELECT sql FROM sqlite_master
+                WHERE type = 'trigger' AND tbl_name = 'games' AND sql IS NOT NULL
+                """
+            )
+        ]
+
+        connection.commit()
+        connection.execute("PRAGMA foreign_keys = OFF")
+        connection.execute("PRAGMA legacy_alter_table = ON")
+        try:
+            connection.execute("BEGIN")
+            connection.execute("ALTER TABLE games RENAME TO games_old")
+            connection.execute(
+                """
+                CREATE TABLE games (
+                    id                   INTEGER PRIMARY KEY,
+                    identity_key         TEXT NOT NULL UNIQUE,
+                    canonical_title      TEXT NOT NULL,
+                    sort_title           TEXT NOT NULL,
+                    status               TEXT CHECK (status IN ('unplayed', 'playing', 'to_play', 'completed', 'dropped') OR status IS NULL),
+                    status_source        TEXT,
+                    list_name            TEXT CHECK (list_name IN ('backlog', 'completed') OR list_name IS NULL),
+                    time_to_beat_minutes INTEGER,
+                    play_device_id       INTEGER REFERENCES play_devices(id),
+                    note                 TEXT,
+                    created_at           TEXT NOT NULL DEFAULT (datetime('now')),
+                    updated_at           TEXT NOT NULL DEFAULT (datetime('now'))
+                )
+                """
+            )
+            connection.execute(
+                """
+                INSERT INTO games (
+                    id,
+                    identity_key,
+                    canonical_title,
+                    sort_title,
+                    status,
+                    status_source,
+                    list_name,
+                    time_to_beat_minutes,
+                    play_device_id,
+                    note,
+                    created_at,
+                    updated_at
+                )
+                SELECT
+                    id,
+                    identity_key,
+                    canonical_title,
+                    sort_title,
+                    status,
+                    status_source,
+                    list_name,
+                    time_to_beat_minutes,
+                    play_device_id,
+                    note,
+                    created_at,
+                    updated_at
+                FROM games_old
+                """
+            )
+            connection.execute("DROP TABLE games_old")
+            for sql in index_sql + trigger_sql:
+                connection.execute(sql)
+            connection.commit()
+        except Exception:
+            connection.rollback()
+            raise
+        finally:
+            connection.execute("PRAGMA legacy_alter_table = OFF")
+            connection.execute("PRAGMA foreign_keys = ON")
+
+
 def db_connect() -> sqlite3.Connection:
     connection = sqlite3.connect(str(DB_PATH))
     connection.row_factory = sqlite3.Row
@@ -82,17 +187,28 @@ def db_connect() -> sqlite3.Connection:
     if "note" not in columns:
         connection.execute("ALTER TABLE games ADD COLUMN note TEXT")
         connection.commit()
+    _ensure_status_schema(connection)
     connection.execute(
         """
         CREATE TABLE IF NOT EXISTS game_covers (
-            game_id    INTEGER PRIMARY KEY REFERENCES games(id) ON DELETE CASCADE,
-            url        TEXT NOT NULL,
-            width      INTEGER,
-            height     INTEGER,
-            fetched_at TEXT NOT NULL DEFAULT (datetime('now'))
+            game_id      INTEGER PRIMARY KEY REFERENCES games(id) ON DELETE CASCADE,
+            url          TEXT NOT NULL,
+            thumb        TEXT,
+            width        INTEGER,
+            height       INTEGER,
+            sgdb_game_id INTEGER,
+            fetched_at   TEXT NOT NULL DEFAULT (datetime('now'))
         )
         """
     )
+    cover_columns = {
+        row["name"]
+        for row in connection.execute("PRAGMA table_info(game_covers)")
+    }
+    if "thumb" not in cover_columns:
+        connection.execute("ALTER TABLE game_covers ADD COLUMN thumb TEXT")
+    if "sgdb_game_id" not in cover_columns:
+        connection.execute("ALTER TABLE game_covers ADD COLUMN sgdb_game_id INTEGER")
     connection.execute(
         """
         CREATE TABLE IF NOT EXISTS wishlist_covers (

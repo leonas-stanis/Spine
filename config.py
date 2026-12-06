@@ -26,6 +26,7 @@ templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 STATUS_LABELS = {
     "unplayed": "Unplayed",
     "playing": "In progress",
+    "to_play": "To play",
     "completed": "Completed",
     "dropped": "Dropped",
 }
@@ -33,6 +34,7 @@ BACKLOG_STATUS_OPTIONS = [
     ("", "All statuses"),
     ("unplayed", "Unplayed"),
     ("playing", "In progress"),
+    ("to_play", "To play"),
 ]
 COMPLETED_STATUS_OPTIONS = [
     ("", "All statuses"),
@@ -40,7 +42,11 @@ COMPLETED_STATUS_OPTIONS = [
     ("dropped", "Dropped"),
 ]
 LIST_STATUS_CHOICES = {
-    "backlog": [("unplayed", "Unplayed"), ("playing", "In progress")],
+    "backlog": [
+        ("unplayed", "Unplayed"),
+        ("playing", "In progress"),
+        ("to_play", "To play"),
+    ],
     "completed": [("completed", "Completed"), ("dropped", "Dropped")],
 }
 LIST_STATUSES = {name: {value for value, _label in choices} for name, choices in LIST_STATUS_CHOICES.items()}

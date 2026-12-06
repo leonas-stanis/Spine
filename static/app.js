@@ -826,11 +826,16 @@
 
   const liveSearch = document.querySelector("input[data-live-search]");
   if (liveSearch) {
-    let searchTimer = null;
     const searchBox = document.createElement("div");
     searchBox.className = "search-box";
     liveSearch.parentNode.insertBefore(searchBox, liveSearch);
     searchBox.appendChild(liveSearch);
+
+    const searchButton = document.createElement("button");
+    searchButton.type = "button";
+    searchButton.className = "button secondary search-submit";
+    searchButton.textContent = "Search";
+    searchBox.parentNode.insertBefore(searchButton, searchBox.nextSibling);
 
     const clearButton = document.createElement("button");
     clearButton.type = "button";
@@ -840,37 +845,113 @@
     clearButton.textContent = "×";
     searchBox.appendChild(clearButton);
 
+    let resultsContainer = document.querySelector("[data-results]");
+    let searchTimer = null;
+    let searchController = null;
+    let searchRequestId = 0;
+
     const updateClearButton = () => {
       clearButton.hidden = !liveSearch.value;
     };
+
+    const patchViewLinks = (params) => {
+      const query = params.get("q") || "";
+      document.querySelectorAll(".view-toggle a").forEach((link) => {
+        const url = new URL(link.getAttribute("href"), window.location.href);
+        if (query) url.searchParams.set("q", query);
+        else url.searchParams.delete("q");
+        link.href = url.toString();
+      });
+    };
+
+    const updateCounts = (doc) => {
+      const currentCounts = document.querySelectorAll("[data-result-count]");
+      const nextCounts = doc.querySelectorAll("[data-result-count]");
+      currentCounts.forEach((item, index) => {
+        if (nextCounts[index]) item.textContent = nextCounts[index].textContent;
+      });
+      const currentTotals = document.querySelectorAll("[data-result-total]");
+      const nextTotals = doc.querySelectorAll("[data-result-total]");
+      currentTotals.forEach((item, index) => {
+        if (nextTotals[index]) item.textContent = nextTotals[index].textContent;
+      });
+    };
+
+    const applySearch = () => {
+      window.clearTimeout(searchTimer);
+      const url = new URL(window.location.href);
+      const value = liveSearch.value.trim();
+      if (value) url.searchParams.set("q", value);
+      else url.searchParams.delete("q");
+      patchViewLinks(url.searchParams);
+      window.history.replaceState({}, "", url.toString());
+      if (!resultsContainer) {
+        window.location.href = url.toString();
+        return;
+      }
+
+      const requestId = searchRequestId + 1;
+      searchRequestId = requestId;
+      if (searchController) searchController.abort();
+      searchController = new AbortController();
+      resultsContainer.classList.add("is-search-loading");
+
+      fetch(url.toString(), {
+        headers: { "X-Requested-With": "XMLHttpRequest" },
+        signal: searchController.signal,
+      })
+        .then((response) => {
+          if (!response.ok) throw new Error("Search failed");
+          return response.text();
+        })
+        .then((html) => {
+          if (requestId !== searchRequestId) return;
+          const doc = new DOMParser().parseFromString(html, "text/html");
+          const next = doc.querySelector("[data-results]");
+          if (!next) {
+            window.location.href = url.toString();
+            return;
+          }
+          resultsContainer.replaceWith(next);
+          resultsContainer = next;
+          resultsContainer.classList.remove("is-search-loading");
+          updateCounts(doc);
+          initCoverImages(next);
+        })
+        .catch((error) => {
+          if (error.name === "AbortError") return;
+          if (requestId !== searchRequestId) return;
+          if (resultsContainer) {
+            resultsContainer.classList.remove("is-search-loading");
+          }
+          window.location.href = url.toString();
+        });
+    };
+
+    const scheduleSearch = () => {
+      window.clearTimeout(searchTimer);
+      searchTimer = window.setTimeout(applySearch, 250);
+    };
+
     clearButton.addEventListener("click", () => {
       if (!liveSearch.value) return;
       liveSearch.value = "";
       updateClearButton();
       liveSearch.focus();
-      liveSearch.dispatchEvent(new Event("input", { bubbles: true }));
+      applySearch();
     });
     updateClearButton();
 
-    const applySearch = () => {
-      flagSkipWipe();
-      const url = new URL(window.location.href);
-      const value = liveSearch.value.trim();
-      if (value) url.searchParams.set("q", value);
-      else url.searchParams.delete("q");
-      window.location.href = url.toString();
-    };
     liveSearch.addEventListener("input", () => {
       updateClearButton();
-      window.clearTimeout(searchTimer);
-      searchTimer = window.setTimeout(applySearch, 300);
+      scheduleSearch();
     });
     liveSearch.addEventListener("keydown", (event) => {
       if (event.key !== "Enter") return;
       event.preventDefault();
-      window.clearTimeout(searchTimer);
       applySearch();
     });
+    searchButton.addEventListener("click", applySearch);
     if (liveSearch.value) {
       liveSearch.focus();
       const end = liveSearch.value.length;
@@ -932,7 +1013,170 @@
     }
   }
 
-  const coverImages = document.querySelectorAll("img[data-cover-url]");
+  function setGridStatus(picker, message) {
+    const status = picker.querySelector("[data-grid-status]");
+    if (status) status.textContent = message;
+  }
+
+  async function loadGridOptions(picker, query) {
+    const gameId = picker.dataset.gridGameId;
+    const results = picker.querySelector("[data-grid-results]");
+    if (!gameId || !results) return;
+    results.innerHTML = "";
+    setGridStatus(picker, "Loading…");
+    try {
+      const response = await fetch(
+        `/games/${gameId}/grids?q=${encodeURIComponent(query || "")}`
+      );
+      const data = await response.json();
+      if (!response.ok || data.status !== "ok") {
+        setGridStatus(
+          picker,
+          data.message || "Could not load SteamGridDB grids."
+        );
+        return;
+      }
+      const artContainer = picker.closest("[data-game-detail]");
+      const currentImage = artContainer
+        ? artContainer.querySelector("[data-detail-cover]")
+        : null;
+      const currentSrc = currentImage ? currentImage.getAttribute("src") : "";
+      setGridStatus(
+        picker,
+        `${data.grids.length} grids for ${data.game_name}`
+      );
+      for (const grid of data.grids) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "grid-choice";
+        button.dataset.gridChoice = "";
+        button.dataset.gridUrl = grid.url;
+        button.dataset.gridThumb = grid.thumb || grid.url;
+        button.dataset.gridWidth = grid.width;
+        button.dataset.gridHeight = grid.height;
+        button.dataset.sgdbGameId = data.game_id;
+        button.title = `Score ${grid.score}`;
+        if (currentSrc && (grid.url === currentSrc || grid.thumb === currentSrc)) {
+          button.classList.add("selected");
+        }
+        const image = document.createElement("img");
+        image.src = grid.thumb || grid.url;
+        image.alt = "";
+        image.loading = "lazy";
+        button.append(image);
+        results.append(button);
+      }
+    } catch (error) {
+      setGridStatus(picker, "Could not load SteamGridDB grids.");
+    }
+  }
+
+  async function saveGridChoice(button) {
+    const picker = button.closest("[data-grid-picker]");
+    if (!picker) return;
+    const gameId = picker.dataset.gridGameId;
+    const body = new URLSearchParams({
+      url: button.dataset.gridUrl || "",
+      thumb: button.dataset.gridThumb || "",
+      width: button.dataset.gridWidth || "",
+      height: button.dataset.gridHeight || "",
+      sgdb_game_id: button.dataset.sgdbGameId || "",
+    });
+    setGridStatus(picker, "Saving…");
+    try {
+      const response = await fetch(`/games/${gameId}/cover`, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body,
+      });
+      const data = await response.json();
+      if (!response.ok || data.status !== "ok") {
+        setGridStatus(picker, data.message || "Could not save this cover.");
+        return;
+      }
+      const artContainer = picker.closest("[data-game-detail]");
+      const art = artContainer
+        ? artContainer.querySelector("[data-detail-art]")
+        : null;
+      if (art) {
+        const link = document.createElement("a");
+        link.href = data.url;
+        link.target = "_blank";
+        link.rel = "noopener";
+        const image = document.createElement("img");
+        image.src = data.url;
+        image.alt = "";
+        image.dataset.detailCover = "";
+        link.append(image);
+        const credit = document.createElement("p");
+        credit.className = "detail-credit";
+        credit.append("Cover from ");
+        if (button.dataset.sgdbGameId) {
+          const creditLink = document.createElement("a");
+          creditLink.href = `https://www.steamgriddb.com/game/${button.dataset.sgdbGameId}`;
+          creditLink.target = "_blank";
+          creditLink.rel = "noopener";
+          creditLink.textContent = "SteamGridDB";
+          credit.append(creditLink);
+        } else {
+          credit.append("SteamGridDB");
+        }
+        art.replaceChildren(link, credit);
+      }
+      picker
+        .querySelectorAll(".grid-choice")
+        .forEach((choice) => choice.classList.toggle("selected", choice === button));
+      setGridStatus(picker, "Saved.");
+    } catch (error) {
+      setGridStatus(picker, "Could not save this cover.");
+    }
+  }
+
+  document.addEventListener("click", (event) => {
+    const toggle = event.target.closest("[data-grid-picker-toggle]");
+    if (toggle) {
+      const artContainer = toggle.closest("[data-game-detail]");
+      const picker = artContainer
+        ? artContainer.querySelector("[data-grid-picker]")
+        : null;
+      if (!picker) return;
+      picker.hidden = !picker.hidden;
+      if (!picker.hidden) {
+        picker.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      }
+      if (!picker.hidden && !picker.dataset.loaded) {
+        picker.dataset.loaded = "1";
+        const query = picker.querySelector("[data-grid-query]");
+        loadGridOptions(picker, query ? query.value : "");
+      }
+      return;
+    }
+
+    const search = event.target.closest("[data-grid-search]");
+    if (search) {
+      const picker = search.closest("[data-grid-picker]");
+      if (!picker) return;
+      const query = picker.querySelector("[data-grid-query]");
+      loadGridOptions(picker, query ? query.value : "");
+      return;
+    }
+
+    const choice = event.target.closest("[data-grid-choice]");
+    if (choice) {
+      saveGridChoice(choice);
+    }
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter") return;
+    const query = event.target.closest("[data-grid-query]");
+    if (!query) return;
+    event.preventDefault();
+    const picker = query.closest("[data-grid-picker]");
+    if (picker) loadGridOptions(picker, query.value);
+  });
+
+  let coverObserver = null;
 
   function loadCover(image) {
     const url = image.dataset.coverUrl;
@@ -957,23 +1201,33 @@
       .catch(() => image.classList.add("is-failed"));
   }
 
-  if (coverImages.length) {
+  function initCoverImages(root) {
+    const images = root.querySelectorAll("img[data-cover-url]");
+    if (!images.length) return;
     if ("IntersectionObserver" in window) {
-      const coverObserver = new IntersectionObserver(
-        (entries) => {
-          for (const entry of entries) {
-            if (!entry.isIntersecting) continue;
-            coverObserver.unobserve(entry.target);
-            loadCover(entry.target);
-          }
-        },
-        { rootMargin: "300px 0px" }
-      );
-      coverImages.forEach((image) => coverObserver.observe(image));
+      if (!coverObserver) {
+        coverObserver = new IntersectionObserver(
+          (entries) => {
+            for (const entry of entries) {
+              if (!entry.isIntersecting) continue;
+              coverObserver.unobserve(entry.target);
+              loadCover(entry.target);
+            }
+          },
+          { rootMargin: "300px 0px" }
+        );
+      }
+      images.forEach((image) => {
+        if (image.dataset.coverObserved) return;
+        image.dataset.coverObserved = "1";
+        coverObserver.observe(image);
+      });
     } else {
-      coverImages.forEach(loadCover);
+      images.forEach(loadCover);
     }
   }
+
+  initCoverImages(document);
 
   if (listStatsModal) {
     listStatsModal.addEventListener("click", (event) => {
@@ -987,6 +1241,68 @@
         window.history.replaceState({}, "", url);
       }
     }
+  }
+
+  const capsuleTextToggle = document.querySelector("[data-capsule-text-toggle]");
+  if (capsuleTextToggle) {
+    const setTextHidden = (hidden, persist) => {
+      document.documentElement.classList.toggle("capsule-text-hidden", hidden);
+      capsuleTextToggle.setAttribute("aria-pressed", hidden ? "true" : "false");
+      capsuleTextToggle.textContent = hidden ? "Show text" : "Hide text";
+      if (!persist) return;
+      try {
+        localStorage.setItem(
+          "games:capsule-text-hidden",
+          hidden ? "1" : "0"
+        );
+      } catch (error) {
+      }
+    };
+    setTextHidden(
+      document.documentElement.classList.contains("capsule-text-hidden"),
+      false
+    );
+    capsuleTextToggle.addEventListener("click", () => {
+      setTextHidden(
+        !document.documentElement.classList.contains("capsule-text-hidden"),
+        true
+      );
+    });
+  }
+
+  const capsuleColumns = document.querySelector("[data-capsule-columns]");
+  if (capsuleColumns) {
+    const output = document.querySelector("[data-capsule-columns-value]");
+    const normalize = (value) => {
+      const parsed = Number.parseInt(value, 10);
+      if (!Number.isFinite(parsed)) return 6;
+      return Math.min(12, Math.max(4, parsed));
+    };
+    const setColumns = (value, persist) => {
+      const columns = normalize(value);
+      document.documentElement.style.setProperty(
+        "--capsule-columns",
+        String(columns)
+      );
+      document.documentElement.style.setProperty(
+        "--capsule-fill",
+        `${((columns - 4) / 8) * 100}%`
+      );
+      capsuleColumns.value = String(columns);
+      if (output) output.textContent = String(columns);
+      if (!persist) return;
+      try {
+        localStorage.setItem("games:capsule-columns", String(columns));
+      } catch (error) {
+      }
+    };
+    const computed = window
+      .getComputedStyle(document.documentElement)
+      .getPropertyValue("--capsule-columns");
+    setColumns(computed, false);
+    capsuleColumns.addEventListener("input", () => {
+      setColumns(capsuleColumns.value, true);
+    });
   }
 
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;

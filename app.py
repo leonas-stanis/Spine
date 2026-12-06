@@ -36,7 +36,13 @@ from views_cart import (
     update_cart_budget,
     update_cart_field,
 )
-from views_games import game_cover, game_detail, game_details_update
+from views_games import (
+    game_cover,
+    game_cover_save,
+    game_detail,
+    game_details_update,
+    game_grids,
+)
 from views_libraries import (
     libraries,
     libraries_add_title,
@@ -92,6 +98,8 @@ routes = [
     Route("/completed/{game_id:int}/delete", completed_delete, methods=["POST"]),
     Route("/games/{game_id:int}", game_detail),
     Route("/games/{game_id:int}/cover", game_cover),
+    Route("/games/{game_id:int}/cover", game_cover_save, methods=["POST"]),
+    Route("/games/{game_id:int}/grids", game_grids),
     Route("/games/{game_id:int}/details", game_details_update, methods=["POST"]),
     Route("/games/{game_id:int}/field", update_game_field, methods=["POST"]),
     Route("/games/{game_id:int}/delete", delete_game_from_database, methods=["POST"]),

@@ -4,65 +4,81 @@
 <div class="page-head">
   <div>
     <h1>Backlog</h1>
-    <p class="muted">{{ rows|length }} games</p>
+    <p class="muted"><span data-result-count>{{ rows|length }}</span> games</p>
     <p class="row-hint">{% if view == "capsule" %}Click a capsule for details. Right-click for actions.{% else %}Right-click a row for actions. Click a row for details. Click a chip to change it.{% endif %}</p>
   </div>
   <div class="head-actions">
     <button class="button secondary" type="button" data-open-list-stats>Statistics</button>
     <a class="button" href="/backlog/add-from-library" data-add-modal>Add from library</a>
     {% include "_view_toggle.html" %}
+    {% if view == "capsule" %}{% include "_capsule_text_toggle.html" %}{% include "_capsule_columns.html" %}{% endif %}
     <div class="filters">
       <input type="search" name="q" value="{{ q }}" placeholder="Search title…" aria-label="Search backlog" data-live-search>
     </div>
   </div>
 </div>
 
+<div data-results>
 {% if view == "capsule" %}
   {% set sort_labels = [("game", "Game"), ("system", "System"), ("play_on", "Play on"), ("status", "Status"), ("time", "Time")] %}
   {% include "_capsule_sortbar.html" %}
-  <div class="capsule-grid">
-    {% for row in rows %}
-      <article
-        class="capsule-card context-row"
-        data-entity="game"
-        data-list="backlog"
-        data-title="{{ row["canonical_title"] }}"
-        data-detail-url="/games/{{ row["id"] }}"
-        data-edit-url="/backlog/{{ row["id"] }}/edit"
-        data-delete-url="/backlog/{{ row["id"] }}/delete"
-        data-delete-full-url="/games/{{ row["id"] }}/delete"
-        data-status-url="/games/{{ row["id"] }}/field"
-        title="{{ row["canonical_title"] }}"
-      >
-        <div class="capsule-cover">
-          <img
-            class="is-loading"
-            data-cover-url="/games/{{ row["id"] }}/cover"
-            alt="{{ row["canonical_title"] }} cover art"
-          >
-          <span class="capsule-fallback">{{ row["canonical_title"] }}</span>
-          <div class="capsule-shade"></div>
-          <div class="capsule-info">
-            <span class="capsule-title">{{ row["canonical_title"] }}</span>
-            <div class="capsule-meta">
-              <span class="badge status-{{ row["status"] }}">{{ row["status"]|status_label }}</span>
-              {% if row["time_to_beat_minutes"] is not none %}
-                <span class="capsule-pill">{{ row["time_to_beat_minutes"]|hms }}</span>
-              {% endif %}
-              {% if row["platforms"] %}
-                <span class="capsule-pill">{{ row["platforms"] }}</span>
-              {% endif %}
-              {% if row["play_device"] %}
-                <span class="capsule-pill">{{ row["play_device"] }}</span>
-              {% endif %}
-            </div>
-          </div>
+  {% if backlog_groups %}
+    {% for group in backlog_groups %}
+      <section class="capsule-group">
+        <div class="capsule-group-head">
+          <span class="purchase-group-date">{{ group.label }}</span>
+          <span class="purchase-group-stats">
+            {{ group.count }} game{% if group.count != 1 %}s{% endif %}
+            · {{ group.total_minutes|duration }} total
+            · {{ group.average_minutes|duration }} avg
+          </span>
         </div>
-      </article>
-    {% else %}
-      <p class="empty">No games matched.</p>
+        <div class="capsule-grid">
+          {% for row in group.rows %}
+            <article
+              class="capsule-card context-row"
+              data-entity="game"
+              data-list="backlog"
+              data-title="{{ row["canonical_title"] }}"
+              data-detail-url="/games/{{ row["id"] }}"
+              data-edit-url="/backlog/{{ row["id"] }}/edit"
+              data-delete-url="/backlog/{{ row["id"] }}/delete"
+              data-delete-full-url="/games/{{ row["id"] }}/delete"
+              data-status-url="/games/{{ row["id"] }}/field"
+              title="{{ row["canonical_title"] }}"
+            >
+              <div class="capsule-cover">
+                <img
+                  class="is-loading"
+                  data-cover-url="/games/{{ row["id"] }}/cover"
+                  alt="{{ row["canonical_title"] }} cover art"
+                >
+                <span class="capsule-fallback">{{ row["canonical_title"] }}</span>
+                <div class="capsule-shade"></div>
+                <div class="capsule-info">
+                  <span class="capsule-title">{{ row["canonical_title"] }}</span>
+                  <div class="capsule-meta">
+                    <span class="badge status-{{ row["status"] }}">{{ row["status"]|status_label }}</span>
+                    {% if row["time_to_beat_minutes"] is not none %}
+                      <span class="capsule-pill">{{ row["time_to_beat_minutes"]|hms }}</span>
+                    {% endif %}
+                    {% if row["platforms"] %}
+                      <span class="capsule-pill">{{ row["platforms"] }}</span>
+                    {% endif %}
+                    {% if row["play_device"] %}
+                      <span class="capsule-pill">{{ row["play_device"] }}</span>
+                    {% endif %}
+                  </div>
+                </div>
+              </div>
+            </article>
+          {% endfor %}
+        </div>
+      </section>
     {% endfor %}
-  </div>
+  {% else %}
+    <p class="empty">No games matched.</p>
+  {% endif %}
 {% else %}
 <div class="table-wrap">
   <table>
@@ -131,6 +147,7 @@
   </table>
 </div>
 {% endif %}
+</div>
 
 {% set stats_heading = "Backlog statistics" %}
 {% set stats_games_label = "Games in Backlog" %}

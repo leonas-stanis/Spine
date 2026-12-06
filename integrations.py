@@ -122,7 +122,7 @@ def _safe(loader) -> dict[str, Any]:
         return {"status": "error", "message": "Could not load this information."}
 
 
-def _fetch_grid(title: str, api_key: str) -> dict[str, Any]:
+def _sgdb_game(title: str, api_key: str) -> dict[str, Any] | None:
     search_url = f"{SGDB_BASE_URL}/search/autocomplete/{urllib.parse.quote(title, safe='')}"
     search = _get_json(
         search_url,
@@ -131,14 +131,10 @@ def _fetch_grid(title: str, api_key: str) -> dict[str, Any]:
     )
     if not search.get("success"):
         raise IntegrationError("SteamGridDB search failed.")
-    game = _best_match(search.get("data") or [], title)
-    if game is None:
-        return {
-            "status": "not-found",
-            "message": "No matching game was found on SteamGridDB.",
-        }
+    return _best_match(search.get("data") or [], title)
 
-    game_id = game["id"]
+
+def _sgdb_grids(game_id: int, api_key: str) -> list[dict[str, Any]]:
     grids_url = (
         f"{SGDB_BASE_URL}/grids/game/{game_id}"
         "?types=static&nsfw=false&humor=false"
@@ -150,18 +146,25 @@ def _fetch_grid(title: str, api_key: str) -> dict[str, Any]:
     )
     if not grids_response.get("success"):
         raise IntegrationError("SteamGridDB could not load grids.")
-
-    grids = [
+    return [
         grid
         for grid in (grids_response.get("data") or [])
-        if grid.get("url") and int(grid.get("width") or 0) > 0 and int(grid.get("height") or 0) > 0
+        if grid.get("url")
+        and int(grid.get("width") or 0) > 0
+        and int(grid.get("height") or 0) > 0
     ]
-    if not grids:
-        return {
-            "status": "not-found",
-            "message": "No grids are available for this game.",
-        }
 
+
+def _grid_rank(grid: dict[str, Any]) -> tuple[int, int, int, int]:
+    return (
+        int(grid.get("score") or 0),
+        int(grid.get("upvotes") or 0),
+        -int(grid.get("downvotes") or 0),
+        int(grid.get("width") or 0) * int(grid.get("height") or 0),
+    )
+
+
+def _portrait_grids(grids: list[dict[str, Any]]) -> list[dict[str, Any]]:
     portraits = [
         grid
         for grid in grids
@@ -169,28 +172,69 @@ def _fetch_grid(title: str, api_key: str) -> dict[str, Any]:
         and int(grid["width"]) >= 400
         and 1.2 <= int(grid["height"]) / int(grid["width"]) <= 1.8
     ]
-    pool = portraits or grids
+    return portraits or grids
 
-    def rank(grid: dict[str, Any]) -> tuple[int, int, int, int]:
-        return (
-            int(grid.get("score") or 0),
-            int(grid.get("upvotes") or 0),
-            -int(grid.get("downvotes") or 0),
-            int(grid.get("width") or 0) * int(grid.get("height") or 0),
-        )
 
-    top = max(pool, key=rank)
-    author = top.get("author")
+def _grid_payload(grid: dict[str, Any]) -> dict[str, Any]:
+    author = grid.get("author")
+    return {
+        "id": grid.get("id"),
+        "url": grid.get("url"),
+        "thumb": grid.get("thumb") or grid.get("url"),
+        "width": int(grid.get("width") or 0),
+        "height": int(grid.get("height") or 0),
+        "score": int(grid.get("score") or 0),
+        "author": author.get("name") if isinstance(author, dict) else str(author or ""),
+    }
+
+
+def _fetch_grid(title: str, api_key: str) -> dict[str, Any]:
+    game = _sgdb_game(title, api_key)
+    if game is None:
+        return {
+            "status": "not-found",
+            "message": "No matching game was found on SteamGridDB.",
+        }
+
+    game_id = game["id"]
+    grids = _sgdb_grids(game_id, api_key)
+    if not grids:
+        return {
+            "status": "not-found",
+            "message": "No grids are available for this game.",
+        }
+
+    top = max(_portrait_grids(grids), key=_grid_rank)
+    payload = _grid_payload(top)
+    payload.update(
+        {
+            "status": "ok",
+            "game_name": game.get("name") or title,
+            "game_id": game_id,
+        }
+    )
+    return payload
+
+
+def _fetch_grid_options(title: str, api_key: str) -> dict[str, Any]:
+    game = _sgdb_game(title, api_key)
+    if game is None:
+        return {
+            "status": "not-found",
+            "message": "No matching game was found on SteamGridDB.",
+        }
+    grids = _sgdb_grids(game["id"], api_key)
+    if not grids:
+        return {
+            "status": "not-found",
+            "message": "No grids are available for this game.",
+        }
+    ranked = sorted(_portrait_grids(grids), key=_grid_rank, reverse=True)
     return {
         "status": "ok",
-        "url": top.get("url"),
-        "thumb": top.get("thumb"),
-        "width": int(top.get("width") or 0),
-        "height": int(top.get("height") or 0),
-        "score": int(top.get("score") or 0),
-        "author": author.get("name") if isinstance(author, dict) else str(author or ""),
         "game_name": game.get("name") or title,
-        "game_id": game_id,
+        "game_id": game["id"],
+        "grids": [_grid_payload(grid) for grid in ranked[:48]],
     }
 
 
@@ -207,6 +251,22 @@ def fetch_grid(title: str) -> dict[str, Any]:
     return _cached(
         ("grid", title),
         lambda: _safe(lambda: _fetch_grid(title, api_key)),
+    )
+
+
+def fetch_grid_options(title: str) -> dict[str, Any]:
+    api_key = (os.environ.get("STEAMGRIDDB_API_KEY") or "").strip()
+    if not api_key:
+        return {
+            "status": "missing-key",
+            "message": (
+                "Set the STEAMGRIDDB_API_KEY environment variable and restart "
+                "the app to load SteamGridDB artwork."
+            ),
+        }
+    return _cached(
+        ("grid-options", title),
+        lambda: _safe(lambda: _fetch_grid_options(title, api_key)),
     )
 
 

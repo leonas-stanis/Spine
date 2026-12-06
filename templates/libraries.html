@@ -4,12 +4,13 @@
 <div class="page-head">
   <div>
     <h1>Libraries</h1>
-    <p class="muted">{{ rows|length }} entries</p>
+    <p class="muted"><span data-result-count>{{ rows|length }}</span> entries</p>
     <p class="row-hint">{% if view == "capsule" %}Click a capsule for details and editing.{% else %}Right-click a row for actions. Click a row for details. Click a chip to change it.{% endif %}</p>
   </div>
   <div class="head-actions">
     <a class="button" href="/libraries/add-title" data-add-modal>Add title</a>
     {% include "_view_toggle.html" %}
+    {% if view == "capsule" %}{% include "_capsule_text_toggle.html" %}{% include "_capsule_columns.html" %}{% endif %}
     <div class="filters">
       <input type="search" name="q" value="{{ q }}" placeholder="Search title…" aria-label="Search libraries" data-live-search>
       <select name="collection" aria-label="Filter by collection" data-auto-filter="collection">
@@ -26,6 +27,7 @@
   <div class="alert" role="alert">{{ error_message }}</div>
 {% endif %}
 
+<div data-results>
 {% set sort_labels = [("game", "Game"), ("collection", "Collection"), ("system", "System")] %}
 <div class="library-toolbar">
   <span class="muted small">Sort by</span>
@@ -128,4 +130,5 @@
     </table>
   </div>
 {% endif %}
+</div>
 {% endblock %}

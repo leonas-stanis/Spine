@@ -4,19 +4,21 @@
 <div class="page-head">
   <div>
     <h1>Purchases</h1>
-    <p class="muted">{{ rows|length }} purchases · {{ total|money }} spent</p>
+    <p class="muted"><span data-result-count>{{ rows|length }}</span> purchases · <span data-result-total>{{ total|money }}</span> spent</p>
     <p class="row-hint">{% if view == "capsule" %}Click a capsule for details. Right-click for actions.{% else %}Right-click a row for actions. Click a row for details. Click the store chip to change it.{% endif %}</p>
   </div>
   <div class="head-actions">
     <button class="button secondary" type="button" data-open-stats>Statistics</button>
     <a class="button" href="/purchases/new" data-add-modal>Add purchase</a>
     {% include "_view_toggle.html" %}
+    {% if view == "capsule" %}{% include "_capsule_text_toggle.html" %}{% include "_capsule_columns.html" %}{% endif %}
     <div class="filters">
       <input type="search" name="q" value="{{ q }}" placeholder="Search title or store…" aria-label="Search purchases" data-live-search>
     </div>
   </div>
 </div>
 
+<div data-results>
 {% if view == "capsule" %}
   {% set sort_labels = [("title", "Title"), ("price", "Price"), ("store", "Store"), ("purchased", "Purchased")] %}
   {% include "_capsule_sortbar.html" %}
@@ -128,6 +130,7 @@
   </table>
 </div>
 {% endif %}
+</div>
 
 <dialog
   id="stats-modal"

@@ -4,18 +4,20 @@
 <div class="page-head">
   <div>
     <h1>Completed</h1>
-    <p class="muted">{{ rows|length }} games</p>
+    <p class="muted"><span data-result-count>{{ rows|length }}</span> games</p>
     <p class="row-hint">{% if view == "capsule" %}Click a capsule for details. Right-click for actions.{% else %}Right-click a row for actions. Click a row for details. Click a chip to change it.{% endif %}</p>
   </div>
   <div class="head-actions">
     <button class="button secondary" type="button" data-open-list-stats>Statistics</button>
     {% include "_view_toggle.html" %}
+    {% if view == "capsule" %}{% include "_capsule_text_toggle.html" %}{% include "_capsule_columns.html" %}{% endif %}
     <div class="filters">
       <input type="search" name="q" value="{{ q }}" placeholder="Search title…" aria-label="Search completed" data-live-search>
     </div>
   </div>
 </div>
 
+<div data-results>
 {% if view == "capsule" %}
   {% set sort_labels = [("game", "Game"), ("system", "System"), ("play_on", "Play on"), ("status", "Status"), ("time", "Time")] %}
   {% include "_capsule_sortbar.html" %}
@@ -130,6 +132,7 @@
   </table>
 </div>
 {% endif %}
+</div>
 
 {% set stats_heading = "Completed statistics" %}
 {% set stats_games_label = "Completed Games" %}

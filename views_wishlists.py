@@ -29,7 +29,7 @@ def wishlists(request: Request):
             w.raw_title,
             w.platform_label,
             g.canonical_title,
-            COALESCE(wc.url, gc.url) AS cover_url
+            COALESCE(wc.url, gc.thumb, gc.url) AS cover_url
         FROM wishlist_items w
         LEFT JOIN games g ON g.id = w.game_id
         LEFT JOIN wishlist_covers wc ON wc.wishlist_id = w.id
@@ -73,7 +73,8 @@ def wishlist_cover(request: Request):
                 w.raw_title,
                 g.canonical_title,
                 wc.url AS wishlist_cover_url,
-                gc.url AS game_cover_url
+                gc.url AS game_cover_url,
+                gc.thumb AS game_cover_thumb
             FROM wishlist_items w
             LEFT JOIN games g ON g.id = w.game_id
             LEFT JOIN wishlist_covers wc ON wc.wishlist_id = w.id
@@ -87,7 +88,9 @@ def wishlist_cover(request: Request):
     if item["wishlist_cover_url"]:
         return JSONResponse({"status": "ok", "url": item["wishlist_cover_url"]})
     if item["game_cover_url"]:
-        return JSONResponse({"status": "ok", "url": item["game_cover_url"]})
+        return JSONResponse(
+            {"status": "ok", "url": item["game_cover_thumb"] or item["game_cover_url"]}
+        )
 
     grid = fetch_grid(item["raw_title"])
     if grid.get("status") != "ok" and item["canonical_title"]:

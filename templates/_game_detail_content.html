@@ -16,27 +16,38 @@
   {% endfor %}
 </div>
 
-<div class="game-detail">
+<div class="game-detail" data-game-detail>
   <aside class="game-detail-art">
-    {% if media.grid.status == "ok" %}
-      <a href="{{ media.grid.url }}" target="_blank" rel="noopener">
-        <img
-          src="{{ media.grid.url }}"
-          alt="{{ game["canonical_title"] }} cover art"
-          width="{{ media.grid.width }}"
-          height="{{ media.grid.height }}"
-          loading="lazy"
-        >
-      </a>
-      <p class="detail-credit">
-        Cover from
-        <a href="https://www.steamgriddb.com/game/{{ media.grid.game_id }}" target="_blank" rel="noopener">SteamGridDB</a>{% if media.grid.author %} · {{ media.grid.author }}{% endif %}
-      </p>
-    {% else %}
-      <div class="detail-placeholder">
-        <span>{{ media.grid.message }}</span>
-      </div>
-    {% endif %}
+    <div data-detail-art>
+      {% if media.grid.status == "ok" %}
+        <a href="{{ media.grid.url }}" target="_blank" rel="noopener">
+          <img
+            src="{{ media.grid.url }}"
+            data-detail-cover
+            alt="{{ game["canonical_title"] }} cover art"
+            {% if media.grid.width %}width="{{ media.grid.width }}" height="{{ media.grid.height }}"{% endif %}
+            loading="lazy"
+          >
+        </a>
+        <p class="detail-credit">
+          Cover from
+          {% if media.grid.game_id %}
+            <a href="https://www.steamgriddb.com/game/{{ media.grid.game_id }}" target="_blank" rel="noopener">SteamGridDB</a>
+          {% else %}
+            SteamGridDB
+          {% endif %}
+          {% if media.grid.author %} · {{ media.grid.author }}{% endif %}
+        </p>
+      {% else %}
+        <div class="detail-placeholder">
+          <span>{{ media.grid.message }}</span>
+        </div>
+      {% endif %}
+    </div>
+
+    <div class="detail-art-tools">
+      <button type="button" class="button secondary" data-grid-picker-toggle>Change art</button>
+    </div>
   </aside>
 
   <section class="game-detail-info">
@@ -78,4 +89,25 @@
       </div>
     </dl>
   </section>
+
+  <div
+    class="grid-picker"
+    data-grid-picker
+    data-grid-game-id="{{ game["id"] }}"
+    data-grid-title="{{ game["canonical_title"] }}"
+    hidden
+  >
+    <div class="grid-picker-search">
+      <input
+        type="search"
+        data-grid-query
+        value="{{ game["canonical_title"] }}"
+        placeholder="Search SteamGridDB…"
+        aria-label="Search SteamGridDB"
+      >
+      <button type="button" class="button secondary" data-grid-search>Search</button>
+    </div>
+    <p class="field-help" data-grid-status></p>
+    <div class="grid-picker-results" data-grid-results></div>
+  </div>
 </div>
