@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d0609">
+  <title>{% block title %}Games{% endblock %}</title>
+  <link rel="stylesheet" href="/static/style.css?v=20261205-33">
+  <script>
+    (() => {
+      try {
+        const sections = ["backlog", "completed", "libraries", "purchases", "wishlists", "cart"];
+        const sectionIndex = (path) => {
+          const segment = (path || "").split("/").filter(Boolean)[0] || "";
+          return sections.indexOf(segment);
+        };
+        const previous = sessionStorage.getItem("gamesPrevPath") || "";
+        const previousIndex = sectionIndex(previous);
+        const currentIndex = sectionIndex(window.location.pathname);
+        const flaggedAt = Number(sessionStorage.getItem("gamesWipeDownAt") || "0");
+        if (flaggedAt > 0) sessionStorage.removeItem("gamesWipeDownAt");
+        const isFieldEdit = flaggedAt > 0 && Date.now() - flaggedAt < 10000;
+        const skipAt = Number(sessionStorage.getItem("gamesSkipWipeAt") || "0");
+        if (skipAt > 0) sessionStorage.removeItem("gamesSkipWipeAt");
+        const skipWipe = skipAt > 0 && Date.now() - skipAt < 10000;
+        const navigationEntry =
+          performance.getEntriesByType && performance.getEntriesByType("navigation")[0];
+        const navigationType = navigationEntry ? navigationEntry.type : "";
+        const isReload = navigationEntry
+          ? navigationType === "reload"
+          : performance.navigation && performance.navigation.type === 1;
+        const params = new URLSearchParams(window.location.search);
+        const isFilterRefresh =
+          navigationType !== "back_forward" &&
+          previous === window.location.pathname &&
+          ["sort", "collection", "status"].some((param) => params.has(param));
+        let direction = "from-left";
+        if (skipWipe) {
+          direction = "none";
+        } else if (isFilterRefresh || isFieldEdit || isReload) {
+          direction = "down";
+        } else if (previousIndex !== -1 && currentIndex !== -1 && previousIndex > currentIndex) {
+          direction = "from-right";
+        }
+        document.documentElement.dataset.wipe = direction;
+        sessionStorage.setItem("gamesPrevPath", window.location.pathname);
+      } catch (error) {
+        document.documentElement.dataset.wipe = "from-left";
+      }
+    })();
+  </script>
+</head>
+<body>
+  <div class="page-wipe" aria-hidden="true"></div>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="/backlog">Games</a>
+      <nav class="tabs" aria-label="Sections">
+        {% set tabs = [
+          ("backlog", "Backlog"),
+          ("completed", "Completed"),
+          ("libraries", "Libraries"),
+          ("purchases", "Purchases"),
+          ("wishlists", "Wishlists"),
+          ("cart", "Cart")
+        ] %}
+        {% for key, label in tabs %}
+          <a class="tab{% if active_tab == key %} active{% endif %}" href="/{{ key }}">{{ label }}</a>
+        {% endfor %}
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="wrap footer">
+    <span>Local SQLite catalog</span>
+    <span class="dot">·</span>
+    <span>Editable</span>
+  </footer>
+
+  <div id="context-menu" class="context-menu" hidden></div>
+
+  <dialog id="edit-modal" class="modal">
+    <div class="modal-body"></div>
+  </dialog>
+
+  <dialog id="delete-modal" class="modal">
+    <div class="modal-body">
+      <div class="modal-head">
+        <h2 id="delete-modal-title">Delete game</h2>
+        <button type="button" class="modal-close" data-close-delete aria-label="Close">×</button>
+      </div>
+      <div class="delete-modal-content">
+        <p id="delete-modal-message" class="muted"></p>
+        <div class="delete-actions">
+          <button type="button" class="button secondary" id="delete-list-button">Remove from list</button>
+          <button type="button" class="button danger-button" id="delete-full-button">Delete from database</button>
+          <button type="button" class="clear" data-close-delete>Cancel</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <div id="chip-popover" class="popover" hidden>
+    <div class="popover-list"></div>
+    <div class="popover-add" hidden>
+      <input type="text" class="popover-input" placeholder="New value…">
+      <button type="button" class="popover-add-save">Add</button>
+    </div>
+    <button type="button" class="popover-add-toggle">+ Add new…</button>
+  </div>
+
+  <script id="chip-options" type="application/json">{{ (chip_options if chip_options is defined else {})|tojson }}</script>
+  <script src="/static/app.js?v=20261205-33" defer></script>
+</body>
+</html>

@@ -1,0 +1,55 @@
+<form method="post" action="{{ action }}" class="record-form">
+  {% if error %}
+    <div class="alert" role="alert">{{ error }}</div>
+  {% endif %}
+
+  {% for field in fields %}
+    <div class="field">
+      <label for="field-{{ field.name }}">{{ field.label }}{% if field.required %} *{% endif %}</label>
+
+      {% if field.type == "select" %}
+        <select id="field-{{ field.name }}" name="{{ field.name }}"{% if field.required %} required{% endif %}>
+          {% for value, label in field.options %}
+            <option value="{{ value }}"{% if field.value|string == value|string %} selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      {% elif field.type == "textarea" %}
+        <textarea id="field-{{ field.name }}" name="{{ field.name }}" rows="{{ field.rows or 3 }}"{% if field.required %} required{% endif %}>{{ field.value or "" }}</textarea>
+      {% else %}
+        <input
+          id="field-{{ field.name }}"
+          type="{{ field.type }}"
+          name="{{ field.name }}"
+          value="{{ field.value or '' }}"
+          {% if field.required %}required{% endif %}
+          {% if field.placeholder %}placeholder="{{ field.placeholder }}"{% endif %}
+          {% if field.step %}step="{{ field.step }}"{% endif %}
+          {% if field.min %}min="{{ field.min }}"{% endif %}
+          {% if field.max %}max="{{ field.max }}"{% endif %}
+          {% if field.list %}list="{{ field.list }}"{% endif %}
+        >
+      {% endif %}
+
+      {% if field.help %}
+        <p class="field-help">{{ field.help }}</p>
+      {% endif %}
+    </div>
+  {% endfor %}
+
+  {% for list_id, options in datalists.items() %}
+    <datalist id="{{ list_id }}">
+      {% for option in options %}
+        <option value="{{ option }}"></option>
+      {% endfor %}
+    </datalist>
+  {% endfor %}
+
+  <div class="form-actions">
+    <button type="submit">{{ submit_label }}</button>
+    {% if modal %}
+      <button type="button" class="clear" data-close-modal>Cancel</button>
+    {% else %}
+      <a class="clear" href="{{ cancel_url }}">Cancel</a>
+    {% endif %}
+  </div>
+</form>

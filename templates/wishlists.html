@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Wishlists · Games{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Wishlists</h1>
+    <p class="muted">{{ rows|length }} items</p>
+    <p class="row-hint">Right-click an item for actions.</p>
+  </div>
+  <div class="head-actions">
+    <a class="button" href="/wishlists/new" data-add-modal>Add item</a>
+    <div class="filters">
+      <input type="search" name="q" value="{{ q }}" placeholder="Search wishlist…" aria-label="Search wishlists" data-live-search>
+    </div>
+  </div>
+</div>
+
+<div class="split">
+  <section class="card">
+    <div class="card-head">
+      <h2>Steam</h2>
+      <span class="count">{{ steam|length }}</span>
+    </div>
+    <ul class="plain-list">
+      {% for row in steam %}
+        <li
+          class="list-row context-row"
+          data-entity="wishlist"
+          data-title="{{ row["raw_title"] }}"
+          data-move-cart-url="/wishlists/{{ row["id"] }}/move-to-cart"
+          data-edit-url="/wishlists/{{ row["id"] }}/edit"
+          data-delete-url="/wishlists/{{ row["id"] }}/delete"
+        >
+          <span>{{ row["raw_title"] }}</span>
+        </li>
+      {% else %}
+        <li class="muted">No items matched.</li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <h2>Switch 2</h2>
+      <span class="count">{{ switch|length }}</span>
+    </div>
+    <ul class="plain-list">
+      {% for row in switch %}
+        <li
+          class="list-row context-row"
+          data-entity="wishlist"
+          data-title="{{ row["raw_title"] }}"
+          data-move-cart-url="/wishlists/{{ row["id"] }}/move-to-cart"
+          data-edit-url="/wishlists/{{ row["id"] }}/edit"
+          data-delete-url="/wishlists/{{ row["id"] }}/delete"
+        >
+          <span>{{ row["raw_title"] }}</span>
+        </li>
+      {% else %}
+        <li class="muted">No items matched.</li>
+      {% endfor %}
+    </ul>
+  </section>
+</div>
+{% endblock %}

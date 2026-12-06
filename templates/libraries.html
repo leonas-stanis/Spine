@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Libraries · Games{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Libraries</h1>
+    <p class="muted">{{ rows|length }} entries</p>
+    <p class="row-hint">Right-click a row for actions. Click a chip to change it.</p>
+  </div>
+  <div class="head-actions">
+    <a class="button" href="/libraries/add-rom" data-add-modal>Add ROM</a>
+    <a class="button" href="/libraries/add-switch2" data-add-modal>Add Switch 2</a>
+    <div class="filters">
+      <input type="search" name="q" value="{{ q }}" placeholder="Search title…" aria-label="Search libraries" data-live-search>
+      <select name="collection" aria-label="Filter by collection" data-auto-filter="collection">
+        <option value="">All collections</option>
+        {% for item in collections %}
+          <option value="{{ item["name"] }}"{% if collection == item["name"] %} selected{% endif %}>{{ item["name"] }}</option>
+        {% endfor %}
+      </select>
+    </div>
+  </div>
+</div>
+
+{% if error_message %}
+  <div class="alert" role="alert">{{ error_message }}</div>
+{% endif %}
+
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th><a class="sort-link{% if sort == "game" %} active{% endif %}" href="{{ sort_links["game"] }}">Game{% if sort == "game" %}<span class="sort-arrow">{{ "▲" if dir == "asc" else "▼" }}</span>{% endif %}</a></th>
+        <th><a class="sort-link{% if sort == "collection" %} active{% endif %}" href="{{ sort_links["collection"] }}">Collection{% if sort == "collection" %}<span class="sort-arrow">{{ "▲" if dir == "asc" else "▼" }}</span>{% endif %}</a></th>
+        <th><a class="sort-link{% if sort == "system" %} active{% endif %}" href="{{ sort_links["system"] }}">System{% if sort == "system" %}<span class="sort-arrow">{{ "▲" if dir == "asc" else "▼" }}</span>{% endif %}</a></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+        <tr
+          class="context-row"
+          data-entity="library"
+          data-title="{{ row["canonical_title"] }}"
+          data-edit-url="/libraries/{{ row["id"] }}/edit"
+          data-delete-url="/libraries/{{ row["id"] }}/delete"
+        >
+          <td class="title">{{ row["canonical_title"] }}</td>
+          <td class="chip-cell">
+            <button
+              type="button"
+              class="chip"
+              data-chip-field="collection"
+              data-chip-value="{{ row["collection"] }}"
+              data-chip-url="/libraries/{{ row["id"] }}/field"
+              data-options="collections"
+              data-add="1"
+            >{{ row["collection"] }}</button>
+          </td>
+          <td class="chip-cell">
+            <button
+              type="button"
+              class="chip{% if not row["platforms"] %} chip-empty{% endif %}"
+              data-chip-field="systems"
+              data-chip-value="{{ row["platforms"] or '' }}"
+              data-chip-url="/libraries/{{ row["id"] }}/field"
+              data-options="platforms"
+              data-add="1"
+            >{{ row["platforms"] or "—" }}</button>
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="3" class="empty">No games matched.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}Completed · Games{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Completed</h1>
+    <p class="muted">{{ rows|length }} games</p>
+    <p class="row-hint">Right-click a row for actions. Click a chip to change it.</p>
+  </div>
+  <div class="head-actions">
+    <div class="filters">
+      <input type="search" name="q" value="{{ q }}" placeholder="Search title…" aria-label="Search completed" data-live-search>
+    </div>
+  </div>
+</div>
+
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th><a class="sort-link{% if sort == "game" %} active{% endif %}" href="{{ sort_links["game"] }}">Game{% if sort == "game" %}<span class="sort-arrow">{{ "▲" if dir == "asc" else "▼" }}</span>{% endif %}</a></th>
+        <th><a class="sort-link{% if sort == "system" %} active{% endif %}" href="{{ sort_links["system"] }}">System{% if sort == "system" %}<span class="sort-arrow">{{ "▲" if dir == "asc" else "▼" }}</span>{% endif %}</a></th>
+        <th><a class="sort-link{% if sort == "play_on" %} active{% endif %}" href="{{ sort_links["play_on"] }}">Play on{% if sort == "play_on" %}<span class="sort-arrow">{{ "▲" if dir == "asc" else "▼" }}</span>{% endif %}</a></th>
+        <th><a class="sort-link{% if sort == "status" %} active{% endif %}" href="{{ sort_links["status"] }}">Status{% if sort == "status" %}<span class="sort-arrow">{{ "▲" if dir == "asc" else "▼" }}</span>{% endif %}</a></th>
+        <th class="num"><a class="sort-link{% if sort == "time" %} active{% endif %}" href="{{ sort_links["time"] }}">Time to beat{% if sort == "time" %}<span class="sort-arrow">{{ "▲" if dir == "asc" else "▼" }}</span>{% endif %}</a></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+        <tr
+          class="context-row"
+          data-entity="game"
+          data-list="completed"
+          data-title="{{ row["canonical_title"] }}"
+          data-edit-url="/completed/{{ row["id"] }}/edit"
+          data-delete-url="/completed/{{ row["id"] }}/delete"
+          data-delete-full-url="/games/{{ row["id"] }}/delete"
+          data-status-url="/games/{{ row["id"] }}/field"
+        >
+          <td class="title">{{ row["canonical_title"] }}</td>
+          <td class="chip-cell">
+            <button
+              type="button"
+              class="chip{% if not row["platforms"] %} chip-empty{% endif %}"
+              data-chip-field="systems"
+              data-chip-value="{{ row["platforms"] or '' }}"
+              data-chip-url="/games/{{ row["id"] }}/field"
+              data-options="platforms"
+              data-add="1"
+            >{{ row["platforms"] or "—" }}</button>
+          </td>
+          <td class="chip-cell">
+            <button
+              type="button"
+              class="chip{% if not row["play_device"] %} chip-empty{% endif %}"
+              data-chip-field="play_on"
+              data-chip-value="{{ row["play_device"] or '' }}"
+              data-chip-url="/games/{{ row["id"] }}/field"
+              data-options="play-devices"
+              data-add="1"
+            >{{ row["play_device"] or "—" }}</button>
+          </td>
+          <td class="chip-cell">
+            <button
+              type="button"
+              class="chip{% if row["status"] %} status-{{ row["status"] }}{% else %} chip-empty{% endif %}"
+              data-chip-field="status"
+              data-chip-value="{{ row["status"] or '' }}"
+              data-chip-url="/games/{{ row["id"] }}/field"
+              data-options="statuses"
+              data-add="0"
+            >{{ row["status"]|status_label }}</button>
+          </td>
+          <td class="num">{{ row["time_to_beat_minutes"]|hms }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="5" class="empty">No games matched.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

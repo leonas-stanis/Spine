@@ -1,0 +1,211 @@
+{% extends "base.html" %}
+{% block title %}Purchases · Games{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Purchases</h1>
+    <p class="muted">{{ rows|length }} purchases · {{ total|money }} spent</p>
+    <p class="row-hint">Right-click a row for actions. Click the store chip to change it.</p>
+  </div>
+  <div class="head-actions">
+    <button class="button secondary" type="button" data-open-stats>Statistics</button>
+    <a class="button" href="/purchases/new" data-add-modal>Add purchase</a>
+    <div class="filters">
+      <input type="search" name="q" value="{{ q }}" placeholder="Search title or store…" aria-label="Search purchases" data-live-search>
+    </div>
+  </div>
+</div>
+
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th><a class="sort-link{% if sort == "title" %} active{% endif %}" href="{{ sort_links["title"] }}">Title{% if sort == "title" %}<span class="sort-arrow">{{ "▲" if dir == "asc" else "▼" }}</span>{% endif %}</a></th>
+        <th class="num"><a class="sort-link{% if sort == "price" %} active{% endif %}" href="{{ sort_links["price"] }}">Price{% if sort == "price" %}<span class="sort-arrow">{{ "▲" if dir == "asc" else "▼" }}</span>{% endif %}</a></th>
+        <th><a class="sort-link{% if sort == "store" %} active{% endif %}" href="{{ sort_links["store"] }}">Store{% if sort == "store" %}<span class="sort-arrow">{{ "▲" if dir == "asc" else "▼" }}</span>{% endif %}</a></th>
+        <th class="num"><a class="sort-link{% if sort == "purchased" %} active{% endif %}" href="{{ sort_links["purchased"] }}">Purchased{% if sort == "purchased" %}<span class="sort-arrow">{{ "▲" if dir == "asc" else "▼" }}</span>{% endif %}</a></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for group in purchase_groups %}
+        <tr class="purchase-group">
+          <td colspan="4">
+            <div class="purchase-group-inner">
+              <span class="purchase-group-date">
+                {% if group.date %}{{ group.date|date }}{% else %}Unknown date{% endif %}
+              </span>
+              <span class="purchase-group-stats">
+                {{ group.count }} game{% if group.count != 1 %}s{% endif %}
+                · {{ group.total|money }} total
+                · {{ group.average|money }} avg
+              </span>
+            </div>
+          </td>
+        </tr>
+        {% for row in group.rows %}
+          <tr
+            class="context-row"
+            data-entity="purchase"
+            data-title="{{ row["raw_title"] }}"
+            data-edit-url="/purchases/{{ row["id"] }}/edit"
+            data-delete-url="/purchases/{{ row["id"] }}/delete"
+          >
+            <td class="title">{{ row["raw_title"] }}</td>
+            <td class="num">{{ row["price"]|money }}</td>
+            <td class="chip-cell">
+              <button
+                type="button"
+                class="chip{% if not row["store_name"] %} chip-empty{% endif %}"
+                data-chip-field="store"
+                data-chip-value="{{ row["store_name"] or '' }}"
+                data-chip-url="/purchases/{{ row["id"] }}/field"
+                data-options="stores"
+                data-add="1"
+              >{{ row["store_name"] or "—" }}</button>
+            </td>
+            <td class="num">{{ row["purchased_on"]|date }}</td>
+          </tr>
+        {% endfor %}
+      {% else %}
+        <tr><td colspan="4" class="empty">No purchases matched.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<dialog
+  id="stats-modal"
+  class="modal stats-modal"
+  data-total-spent="{{ stats.total_spent }}"
+  {% if open_stats %}data-open-on-load="1"{% endif %}
+>
+  <div class="modal-body">
+    <div class="modal-head">
+      <h2>Purchase statistics</h2>
+      <button type="button" class="modal-close" data-close-stats aria-label="Close">×</button>
+    </div>
+
+    <div class="stats-body">
+      <div class="stats-grid">
+        <div class="stat-card stat-card-accent">
+          <span class="stat-label">Total Spent</span>
+          <span class="stat-value">{{ stats.total_spent|money }}</span>
+        </div>
+        <div class="stat-card">
+          <label class="stat-label" for="stats-steamdb-lowest">SteamDB Lowest Value</label>
+          <input
+            id="stats-steamdb-lowest"
+            class="stat-input"
+            type="number"
+            name="stats_steamdb_lowest"
+            form="stats-settings-form"
+            min="0"
+            step="0.01"
+            value="{{ '%.2f'|format(stats.steamdb_lowest) }}"
+            data-stat-input="steamdb"
+          >
+        </div>
+        <div class="stat-card">
+          <label class="stat-label" for="stats-highest-price">Highest Price</label>
+          <input
+            id="stats-highest-price"
+            class="stat-input"
+            type="number"
+            name="stats_highest_price"
+            form="stats-settings-form"
+            min="0"
+            step="0.01"
+            value="{{ '%.2f'|format(stats.highest_price) }}"
+            data-stat-input="highest"
+          >
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Amount Saved</span>
+          <span class="stat-value {% if stats.amount_saved < 0 %}stat-negative{% else %}stat-positive{% endif %}" data-stat-saved>{{ stats.amount_saved|money }}</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Percentage Saved</span>
+          <span class="stat-value {% if stats.percentage_saved < 0 %}stat-negative{% else %}stat-positive{% endif %}" data-stat-percent>{{ "%.0f"|format(stats.percentage_saved) }}%</span>
+        </div>
+      </div>
+
+      <form id="stats-settings-form" class="stats-settings-form" method="post" action="/purchases/stats">
+        <p class="stats-hint">SteamDB lowest and highest price are manual values. Edit them above, then save.</p>
+        <button type="submit" class="button">Save values</button>
+      </form>
+
+      <div class="stats-section">
+        <h3>Collection</h3>
+        <div class="stats-grid stats-grid-compact">
+          <div class="stat-card">
+            <span class="stat-label">Games</span>
+            <span class="stat-value">{{ stats.games }}</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Paid Games</span>
+            <span class="stat-value">{{ stats.paid_games }}</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Free Games</span>
+            <span class="stat-value">{{ stats.free_games }}</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Overall Average Game Price</span>
+            <span class="stat-value">{{ stats.average_game_price|money }}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="stats-section">
+        <h3>Spending pace</h3>
+        <div class="stats-grid stats-grid-compact">
+          <div class="stat-card">
+            <span class="stat-label">Average Price Per Year</span>
+            <span class="stat-value">{{ stats.average_per_year|money }}</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Average Price Per Month</span>
+            <span class="stat-value">{{ stats.average_per_month|money }}</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Average Price Per Day</span>
+            <span class="stat-value">{{ stats.average_per_day|money }}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="stats-section">
+        <h3>By year</h3>
+        <div class="stats-table-wrap">
+          <table class="stats-table">
+            <thead>
+              <tr>
+                <th>Year</th>
+                <th class="num">Spent</th>
+                <th class="num">Games</th>
+                <th class="num">Paid</th>
+                <th class="num">Free</th>
+                <th class="num">Average Price</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for year in stats.years %}
+                <tr>
+                  <td>{{ year.year }}</td>
+                  <td class="num">{{ year.total_spent|money }}</td>
+                  <td class="num">{{ year.games }}</td>
+                  <td class="num">{{ year.paid_games }}</td>
+                  <td class="num">{{ year.free_games }}</td>
+                  <td class="num">{{ year.average_price|money }}</td>
+                </tr>
+              {% else %}
+                <tr><td colspan="6" class="empty">No purchases yet.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</dialog>
+{% endblock %}

@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}Cart · Games{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Cart</h1>
+    <p class="muted">{{ rows|length }} items</p>
+    {% if rows %}<p class="row-hint">Right-click a row for actions. Click the platform chip to change it.</p>{% endif %}
+  </div>
+  <div class="head-actions">
+    {% if rows %}
+      <form method="post" action="/cart/checkout" onsubmit="return confirm('Move all cart items to Purchases? They will also be added to Libraries and Backlog.');">
+        <button type="submit">Move to Purchases</button>
+      </form>
+    {% endif %}
+    <a class="button" href="/cart/new" data-add-modal>Add item</a>
+  </div>
+</div>
+
+{% if rows %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Title</th>
+          <th class="num">Price</th>
+          <th>Platform</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+          <tr
+            class="context-row"
+            data-entity="cart"
+            data-title="{{ row["title"] }}"
+            data-edit-url="/cart/{{ row["id"] }}/edit"
+            data-delete-url="/cart/{{ row["id"] }}/delete"
+          >
+            <td class="title">{{ row["title"] }}</td>
+            <td class="num">{{ row["price"]|money }}</td>
+            <td class="chip-cell">
+              <button
+                type="button"
+                class="chip{% if not row["platform_label"] %} chip-empty{% endif %}"
+                data-chip-field="platform"
+                data-chip-value="{{ row["platform_label"] or '' }}"
+                data-chip-url="/cart/{{ row["id"] }}/field"
+                data-options="stores"
+                data-add="1"
+              >{{ row["platform_label"] or "—" }}</button>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% else %}
+  <div class="empty-state">
+    <h2>Cart is empty</h2>
+    <p class="muted">Add an item to start tracking what you want to buy next.</p>
+  </div>
+{% endif %}
+
+<div class="cart-summary" data-cart-summary data-cart-total="{{ total }}">
+  <form method="post" action="/cart/budget" class="budget-form">
+    <label for="cart-budget">Budget (€)</label>
+    <div class="budget-input-row">
+      <input id="cart-budget" name="budget" type="number" step="any" min="0" value="{{ budget_value }}" data-budget-input>
+      <button type="submit" class="budget-save">Save</button>
+    </div>
+  </form>
+
+  <div class="summary-metrics">
+    <div>
+      <span>Cart total</span>
+      <strong>{{ total|money }}</strong>
+    </div>
+    <div>
+      <span>Difference</span>
+      <strong data-cart-difference class="{% if difference < 0 %}negative{% endif %}">{{ difference|money }}</strong>
+    </div>
+  </div>
+
+  <div class="store-totals">
+    <span class="summary-label">By store</span>
+    {% if store_totals %}
+      <ul>
+        {% for item in store_totals %}
+          <li><span>{{ item.store }}</span><strong>{{ item.total|money }}</strong></li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="muted">No cart items.</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

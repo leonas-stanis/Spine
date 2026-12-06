@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}{{ form_title }} · Games{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{{ form_title }}</h1>
+    <p class="muted">Fields marked with * are required.</p>
+  </div>
+</div>
+
+<div class="form-card">
+  {% include "form_fields.html" %}
+</div>
+{% endblock %}
