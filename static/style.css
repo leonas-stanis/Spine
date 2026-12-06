@@ -1064,7 +1064,7 @@ body:has(dialog[open]) .site-header {
 
 .detail-edit-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 14px;
 }
 
@@ -1192,38 +1192,20 @@ body:has(dialog[open]) .site-header {
   text-align: center;
 }
 
-.library-card-body {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 10px 12px 12px;
+.library-card.card-reveal {
+  opacity: 0;
+  transform: translateY(10px);
+  transition: opacity 0.4s var(--ease), transform 0.52s var(--spring),
+    border-color 0.2s ease, box-shadow 0.24s ease;
 }
 
-.library-title {
-  display: -webkit-box;
-  overflow: hidden;
-  color: var(--text);
-  font-size: 0.9rem;
-  font-weight: 600;
-  line-height: 1.35;
-  text-decoration: none;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+.library-card.card-reveal.is-visible {
+  opacity: 1;
+  transform: none;
 }
 
-.library-title:hover {
-  color: var(--accent);
-}
-
-.library-card-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.library-card-chips .chip {
-  padding: 3px 8px;
-  font-size: 0.7rem;
+.library-card.card-reveal.is-visible:hover {
+  transform: translateY(-3px);
 }
 
 .stats-body {

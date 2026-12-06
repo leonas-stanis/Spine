@@ -1007,5 +1007,10 @@
       row.style.setProperty("--row-delay", `${Math.min(index % 8, 7) * 25}ms`);
       rowObserver.observe(row);
     });
+
+    document.querySelectorAll(".library-card").forEach((card) => {
+      card.classList.add("card-reveal");
+      rowObserver.observe(card);
+    });
   }
 })();

@@ -18,19 +18,32 @@ def game_detail(request: Request):
         game = get_game(connection, game_id)
         if not game:
             raise HTTPException(status_code=404)
-        collections = [
+        library_items = connection.execute(
+            """
+            SELECT li.id, lc.name AS collection
+            FROM library_items li
+            JOIN library_collections lc ON lc.id = li.collection_id
+            WHERE li.game_id = ?
+            ORDER BY lc.id
+            """,
+            (game_id,),
+        ).fetchall()
+        collections = [row["collection"] for row in library_items]
+        library_item = library_items[0] if library_items else None
+        all_collections = [
             row["name"]
             for row in connection.execute(
-                """
-                SELECT lc.name
-                FROM library_items li
-                JOIN library_collections lc ON lc.id = li.collection_id
-                WHERE li.game_id = ?
-                ORDER BY lc.name
-                """,
-                (game_id,),
+                "SELECT name FROM library_collections ORDER BY id"
             )
         ]
+        collection_options = []
+        if library_item is not None:
+            occupied = set(collections)
+            collection_options = [
+                name
+                for name in all_collections
+                if name == library_item["collection"] or name not in occupied
+            ]
         platforms = [
             row["name"]
             for row in connection.execute("SELECT name FROM platforms ORDER BY name")
@@ -74,6 +87,8 @@ def game_detail(request: Request):
             "active_tab": active_tab,
             "game": game,
             "collections": collections,
+            "library_item": library_item,
+            "collection_options": collection_options,
             "back_url": back_url,
             "list_label": list_label,
             "media": media,
@@ -170,6 +185,37 @@ async def game_details_update(request: Request):
             ),
         )
         set_game_platforms(connection, game_id, systems)
+
+        library_item_id = (data.get("library_item_id") or "").strip()
+        if library_item_id:
+            try:
+                item_id = int(library_item_id)
+            except ValueError as exc:
+                raise HTTPException(status_code=400) from exc
+            collection = (data.get("collection") or "").strip()
+            collection_row = connection.execute(
+                "SELECT id FROM library_collections WHERE name = ?",
+                (collection,),
+            ).fetchone()
+            if not collection_row:
+                raise HTTPException(status_code=400)
+            duplicate = connection.execute(
+                """
+                SELECT id FROM library_items
+                WHERE game_id = ? AND collection_id = ? AND id <> ?
+                """,
+                (game_id, collection_row["id"], item_id),
+            ).fetchone()
+            if duplicate:
+                raise HTTPException(status_code=400)
+            connection.execute(
+                """
+                UPDATE library_items
+                SET collection_id = ?
+                WHERE id = ? AND game_id = ?
+                """,
+                (collection_row["id"], item_id, game_id),
+            )
 
     return RedirectResponse(
         safe_return_to(data.get("return_to"), f"/games/{game_id}"),

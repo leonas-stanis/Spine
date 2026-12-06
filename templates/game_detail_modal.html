@@ -37,6 +37,18 @@
             {% endfor %}
           </select>
         </div>
+
+        {% if library_item %}
+          <div class="field">
+            <label for="detail-collection">Collection</label>
+            <select id="detail-collection" name="collection">
+              {% for collection in collection_options %}
+                <option value="{{ collection }}"{% if library_item["collection"] == collection %} selected{% endif %}>{{ collection }}</option>
+              {% endfor %}
+            </select>
+            <input type="hidden" name="library_item_id" value="{{ library_item["id"] }}">
+          </div>
+        {% endif %}
       </div>
 
       <div class="field">
