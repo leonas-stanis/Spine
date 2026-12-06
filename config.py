@@ -1,0 +1,103 @@
+from __future__ import annotations
+
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+from starlette.templating import Jinja2Templates
+
+from game_titles import format_minutes
+
+BASE_DIR = Path(__file__).resolve().parent
+DB_PATH = BASE_DIR / "data" / "games.db"
+ALIASES_PATH = BASE_DIR / "data" / "manual_aliases.csv"
+SOURCE_ALIASES_PATH = BASE_DIR / "data" / "source_aliases.csv"
+TEMPLATES_DIR = BASE_DIR / "templates"
+STATIC_DIR = BASE_DIR / "static"
+
+if not DB_PATH.exists():
+    raise SystemExit("Database not found. Run: uv run --python 3.14 scripts/import.py")
+
+templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
+
+STATUS_LABELS = {
+    "unplayed": "Unplayed",
+    "playing": "In progress",
+    "completed": "Completed",
+    "dropped": "Dropped",
+}
+BACKLOG_STATUS_OPTIONS = [
+    ("", "All statuses"),
+    ("unplayed", "Unplayed"),
+    ("playing", "In progress"),
+]
+COMPLETED_STATUS_OPTIONS = [
+    ("", "All statuses"),
+    ("completed", "Completed"),
+    ("dropped", "Dropped"),
+]
+LIST_STATUS_CHOICES = {
+    "backlog": [("unplayed", "Unplayed"), ("playing", "In progress")],
+    "completed": [("completed", "Completed"), ("dropped", "Dropped")],
+}
+LIST_STATUSES = {name: {value for value, _label in choices} for name, choices in LIST_STATUS_CHOICES.items()}
+LIST_OPTIONS = [("backlog", "Backlog"), ("completed", "Completed")]
+LIST_LABELS = dict(LIST_OPTIONS)
+PLATFORM_OPTIONS = [("Steam", "Steam"), ("Switch 2", "Switch 2")]
+
+PLATFORMS_SUBQUERY = """
+    (
+        SELECT group_concat(p.name, ', ')
+        FROM game_platforms gp
+        JOIN platforms p ON p.id = gp.platform_id
+        WHERE gp.game_id = g.id
+    )
+"""
+BACKLOG_SORTS = {
+    "game": "g.sort_title",
+    "system": f"{PLATFORMS_SUBQUERY} COLLATE NOCASE",
+    "play_on": "pd.name COLLATE NOCASE",
+    "status": "g.status COLLATE NOCASE",
+    "time": "g.time_to_beat_minutes",
+}
+LIBRARY_SORTS = {
+    "game": "g.sort_title",
+    "collection": "lc.name COLLATE NOCASE",
+    "system": f"{PLATFORMS_SUBQUERY} COLLATE NOCASE",
+}
+PURCHASE_SORTS = {
+    "title": "p.raw_title COLLATE NOCASE",
+    "price": "p.price",
+    "store": "s.name COLLATE NOCASE",
+    "purchased": "p.purchased_on",
+}
+
+
+CURRENCY_SYMBOL = "€"
+
+
+def format_money(value: Any) -> str:
+    if value is None:
+        return "—"
+    return f"{CURRENCY_SYMBOL}{float(value):,.2f}"
+
+
+def format_date(value: Any) -> str:
+    if not value:
+        return "—"
+    try:
+        return datetime.strptime(str(value), "%Y-%m-%d").strftime("%d %b %Y")
+    except ValueError:
+        return str(value)
+
+
+def status_label(value: Any) -> str:
+    if not value:
+        return "—"
+    return STATUS_LABELS.get(str(value), str(value))
+
+
+templates.env.filters["hms"] = format_minutes
+templates.env.filters["money"] = format_money
+templates.env.filters["date"] = format_date
+templates.env.filters["status_label"] = status_label

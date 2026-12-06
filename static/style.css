@@ -1015,6 +1015,12 @@ dialog.modal::backdrop {
   letter-spacing: -0.02em;
 }
 
+.stat-sub {
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.35;
+}
+
 .stat-positive {
   color: #b8d39a;
 }

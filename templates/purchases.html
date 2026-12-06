@@ -153,6 +153,56 @@
             <span class="stat-label">Overall Average Game Price</span>
             <span class="stat-value">{{ stats.average_game_price|money }}</span>
           </div>
+          <div class="stat-card">
+            <span class="stat-label">Median Paid Price</span>
+            <span class="stat-value">{{ stats.median_paid_price|money }}</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Free Game Share</span>
+            <span class="stat-value">{{ "%.0f"|format(stats.free_share) }}%</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="stats-section">
+        <h3>Records</h3>
+        <div class="stats-grid stats-grid-compact">
+          <div class="stat-card">
+            <span class="stat-label">Most Expensive Purchase</span>
+            {% if stats.most_expensive %}
+              <span class="stat-value">{{ stats.most_expensive.price|money }}</span>
+              <span class="stat-sub">{{ stats.most_expensive.title }}{% if stats.most_expensive.purchased_on %} · {{ stats.most_expensive.purchased_on|date }}{% endif %}</span>
+            {% else %}
+              <span class="stat-value">—</span>
+            {% endif %}
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Cheapest Paid Purchase</span>
+            {% if stats.cheapest_paid %}
+              <span class="stat-value">{{ stats.cheapest_paid.price|money }}</span>
+              <span class="stat-sub">{{ stats.cheapest_paid.title }}{% if stats.cheapest_paid.purchased_on %} · {{ stats.cheapest_paid.purchased_on|date }}{% endif %}</span>
+            {% else %}
+              <span class="stat-value">—</span>
+            {% endif %}
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Biggest Spending Day</span>
+            {% if stats.biggest_day %}
+              <span class="stat-value">{{ stats.biggest_day.total_spent|money }}</span>
+              <span class="stat-sub">{{ stats.biggest_day.purchased_on|date }} · {{ stats.biggest_day.games }} games</span>
+            {% else %}
+              <span class="stat-value">—</span>
+            {% endif %}
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Biggest Spending Year</span>
+            {% if stats.top_year %}
+              <span class="stat-value">{{ stats.top_year.total_spent|money }}</span>
+              <span class="stat-sub">{{ stats.top_year.year }} · {{ stats.top_year.games }} games</span>
+            {% else %}
+              <span class="stat-value">—</span>
+            {% endif %}
+          </div>
         </div>
       </div>
 
@@ -170,6 +220,14 @@
           <div class="stat-card">
             <span class="stat-label">Average Price Per Day</span>
             <span class="stat-value">{{ stats.average_per_day|money }}</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Average Games Per Year</span>
+            <span class="stat-value">{{ "%.1f"|format(stats.average_games_per_year) }}</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Average Games Per Month</span>
+            <span class="stat-value">{{ "%.1f"|format(stats.average_games_per_month) }}</span>
           </div>
         </div>
       </div>
@@ -200,6 +258,94 @@
                 </tr>
               {% else %}
                 <tr><td colspan="6" class="empty">No purchases yet.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="stats-section">
+        <h3>Price breakdown</h3>
+        <div class="stats-table-wrap">
+          <table class="stats-table">
+            <thead>
+              <tr>
+                <th>Price</th>
+                <th class="num">Games</th>
+                <th class="num">Spent</th>
+                <th class="num">Share</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for range in stats.price_ranges %}
+                <tr>
+                  <td>{{ range.label }}</td>
+                  <td class="num">{{ range.games }}</td>
+                  <td class="num">{{ range.total_spent|money }}</td>
+                  <td class="num">{{ "%.1f"|format(range.share) }}%</td>
+                </tr>
+              {% else %}
+                <tr><td colspan="4" class="empty">No purchases yet.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="stats-section">
+        <h3>By store</h3>
+        <div class="stats-table-wrap">
+          <table class="stats-table">
+            <thead>
+              <tr>
+                <th>Store</th>
+                <th class="num">Games</th>
+                <th class="num">Paid</th>
+                <th class="num">Spent</th>
+                <th class="num">Average Price</th>
+                <th class="num">Share</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for store in stats.stores %}
+                <tr>
+                  <td>{{ store.store }}</td>
+                  <td class="num">{{ store.games }}</td>
+                  <td class="num">{{ store.paid_games }}</td>
+                  <td class="num">{{ store.total_spent|money }}</td>
+                  <td class="num">{{ store.average_price|money }}</td>
+                  <td class="num">{{ "%.1f"|format(store.share) }}%</td>
+                </tr>
+              {% else %}
+                <tr><td colspan="6" class="empty">No purchases yet.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="stats-section">
+        <h3>Top purchases</h3>
+        <div class="stats-table-wrap">
+          <table class="stats-table">
+            <thead>
+              <tr>
+                <th>Title</th>
+                <th>Store</th>
+                <th>Date</th>
+                <th class="num">Price</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for purchase in stats.top_purchases %}
+                <tr>
+                  <td>{{ purchase.title }}</td>
+                  <td>{{ purchase.store }}</td>
+                  <td>{{ purchase.purchased_on|date }}</td>
+                  <td class="num">{{ purchase.price|money }}</td>
+                </tr>
+              {% else %}
+                <tr><td colspan="4" class="empty">No purchases yet.</td></tr>
               {% endfor %}
             </tbody>
           </table>
