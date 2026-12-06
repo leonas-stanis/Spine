@@ -18,6 +18,9 @@
   </div>
 </div>
 
+{% set bulk_variant = "wishlist" %}
+{% include "_bulk_bar.html" %}
+
 <div data-results>
 {% for group in wishlist_groups %}
   <section class="capsule-group">
@@ -30,6 +33,7 @@
         <article
           class="capsule-card context-row"
           data-entity="wishlist"
+          data-bulk-id="{{ row["id"] }}"
           data-title="{{ row["raw_title"] }}"
           data-cover-base="/wishlists/{{ row["id"] }}"
           {% if row["game_id"] %}data-detail-url="/games/{{ row["game_id"] }}"{% endif %}
@@ -39,6 +43,7 @@
           title="{{ row["raw_title"] }}"
         >
           <div class="capsule-cover">
+          <button type="button" class="capsule-select" data-capsule-select aria-label="Select item" aria-pressed="false"></button>
             {% if row["cover_url"] %}
               <img src="{{ row["cover_url"] }}" alt="{{ row["raw_title"] }} cover art" loading="lazy">
             {% else %}

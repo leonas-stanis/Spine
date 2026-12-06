@@ -18,6 +18,9 @@
   </div>
 </div>
 
+{% set bulk_variant = "purchase" %}
+{% include "_bulk_bar.html" %}
+
 <div data-results>
 {% if view == "capsule" %}
   {% set sort_labels = [("title", "Title"), ("price", "Price"), ("store", "Store"), ("purchased", "Purchased")] %}
@@ -40,6 +43,7 @@
             <article
               class="capsule-card context-row"
               data-entity="purchase"
+              data-bulk-id="{{ row["id"] }}"
               data-title="{{ row["raw_title"] }}"
               data-detail-url="/games/{{ row["game_id"] }}"
               data-edit-url="/purchases/{{ row["id"] }}/edit"
@@ -47,6 +51,7 @@
               title="{{ row["raw_title"] }}"
             >
               <div class="capsule-cover">
+          <button type="button" class="capsule-select" data-capsule-select aria-label="Select item" aria-pressed="false"></button>
                 <img
                   class="is-loading"
                   data-cover-url="/games/{{ row["game_id"] }}/cover"
@@ -102,6 +107,7 @@
           <tr
             class="context-row"
           data-entity="purchase"
+          data-bulk-id="{{ row["id"] }}"
           data-title="{{ row["raw_title"] }}"
           data-detail-url="/games/{{ row["game_id"] }}"
             data-edit-url="/purchases/{{ row["id"] }}/edit"

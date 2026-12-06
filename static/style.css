@@ -1379,6 +1379,141 @@ html.capsule-text-hidden .capsule-info {
   color: var(--accent);
 }
 
+.select-toggle.active {
+  border-color: var(--accent-soft);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.bulk-bar {
+  position: sticky;
+  top: 12px;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 9px 12px;
+  margin: 0 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-2);
+  box-shadow: 0 14px 30px -24px rgba(0, 0, 0, 0.9);
+}
+
+.bulk-bar[hidden] {
+  display: none;
+}
+
+.bulk-bar.is-busy {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.bulk-count {
+  color: var(--text);
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.bulk-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  flex-wrap: wrap;
+}
+
+.bulk-actions select {
+  width: auto;
+  min-height: 30px;
+  padding: 4px 8px;
+}
+
+.bulk-actions .button,
+.bulk-tools .clear {
+  min-height: 30px;
+  padding: 4px 9px;
+  font-size: 0.75rem;
+}
+
+.bulk-tools {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+}
+
+html.select-mode .context-row {
+  cursor: pointer;
+}
+
+html.select-mode tr.is-selected {
+  background: var(--accent-soft);
+}
+
+.capsule-card.is-selected {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.capsule-select {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  min-height: 0;
+  padding: 0;
+  border: 2px solid rgba(255, 255, 255, 0.78);
+  border-radius: 50%;
+  background: rgba(12, 8, 9, 0.55);
+  opacity: 0;
+  transform: scale(0.82);
+  transition: opacity 0.18s ease, transform 0.18s var(--spring),
+    background 0.18s ease, border-color 0.18s ease;
+  cursor: pointer;
+}
+
+.capsule-select::after {
+  content: "";
+  width: 5px;
+  height: 9px;
+  margin-top: -2px;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg) scale(0);
+  transition: transform 0.18s var(--spring);
+}
+
+.capsule-card:hover .capsule-select,
+.capsule-card:focus-within .capsule-select,
+.capsule-card.is-selected .capsule-select {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.capsule-card.is-selected .capsule-select {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.capsule-card.is-selected .capsule-select::after {
+  border-color: #1b0a12;
+  transform: rotate(45deg) scale(1);
+}
+
+@media (hover: none) {
+  .capsule-select {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
 .capsule-columns {
   display: inline-flex;
   align-items: center;

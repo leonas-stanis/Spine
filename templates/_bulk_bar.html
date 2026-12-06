@@ -1,0 +1,41 @@
+{% set bulk_entity = "game" if bulk_variant in ("backlog", "completed") else bulk_variant %}
+<div
+  class="bulk-bar"
+  data-bulk-bar
+  data-bulk-entity="{{ bulk_entity }}"
+  data-bulk-variant="{{ bulk_variant }}"
+  hidden
+>
+  <span class="bulk-count"><span data-bulk-count>0</span> selected</span>
+  <div class="bulk-actions">
+    {% if bulk_variant == "backlog" %}
+      <button type="button" class="button secondary" data-bulk-action="status" data-bulk-value="completed">Move to Completed</button>
+      <button type="button" class="button secondary" data-bulk-action="status" data-bulk-value="dropped">Mark Dropped</button>
+    {% elif bulk_variant == "completed" %}
+      <button type="button" class="button secondary" data-bulk-action="status" data-bulk-value="unplayed">Move to Backlog</button>
+    {% elif bulk_variant == "library" %}
+      <select data-bulk-select="collection" aria-label="Collection for selected games">
+        <option value="">Collection…</option>
+        {% for collection in chip_options["collections"] %}
+          <option value="{{ collection }}">{{ collection }}</option>
+        {% endfor %}
+      </select>
+      <button type="button" class="button secondary" data-bulk-action="collection" data-bulk-value-from="collection">Apply collection</button>
+      <select data-bulk-select="system" aria-label="System for selected games">
+        <option value="">System…</option>
+        {% for platform in chip_options["platforms"] %}
+          <option value="{{ platform }}">{{ platform }}</option>
+        {% endfor %}
+      </select>
+      <button type="button" class="button secondary" data-bulk-action="system" data-bulk-value-from="system">Apply system</button>
+    {% elif bulk_variant == "wishlist" %}
+      <button type="button" class="button secondary" data-bulk-action="move_cart">Move to Cart</button>
+    {% endif %}
+    <button type="button" class="button danger-button" data-bulk-action="delete">Delete</button>
+  </div>
+  <div class="bulk-tools">
+    <button type="button" class="clear" data-bulk-select-all>Select all</button>
+    <button type="button" class="clear" data-bulk-clear>Clear</button>
+    <button type="button" class="clear" data-bulk-exit>Done</button>
+  </div>
+</div>

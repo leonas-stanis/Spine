@@ -17,6 +17,9 @@
   </div>
 </div>
 
+{% set bulk_variant = "cart" %}
+{% include "_bulk_bar.html" %}
+
 {% if rows %}
   <div class="table-wrap">
     <table>
@@ -32,6 +35,7 @@
           <tr
             class="context-row"
             data-entity="cart"
+            data-bulk-id="{{ row["id"] }}"
             data-title="{{ row["title"] }}"
             data-edit-url="/cart/{{ row["id"] }}/edit"
             data-delete-url="/cart/{{ row["id"] }}/delete"

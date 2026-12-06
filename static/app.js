@@ -7,6 +7,9 @@
   const listStatsModal = document.getElementById("list-stats-modal");
   const detailModal = document.getElementById("detail-modal");
   const artModal = document.getElementById("art-modal");
+  const selectToggle = document.querySelector("[data-select-toggle]");
+  const bulkBar = document.querySelector("[data-bulk-bar]");
+  let selectMode = false;
   const detailModalBody = detailModal ? detailModal.querySelector(".modal-body") : null;
   const deleteTitle = document.getElementById("delete-modal-title");
   const deleteMessage = document.getElementById("delete-modal-message");
@@ -227,6 +230,46 @@
   function showMenu(x, y, row) {
     if (!menu) return;
     menu.innerHTML = "";
+
+    if (selectMode || row.classList.contains("is-selected")) {
+      if (selectMode && !row.classList.contains("is-selected")) {
+        clearSelection();
+        setRowSelected(row, true);
+        updateBulkBar();
+      }
+      const count = selectedRows().length;
+      const variant = bulkBar ? bulkBar.dataset.bulkVariant : "";
+      addMenuAction(`Delete ${count} selected`, () => runBulk("delete"), true);
+      if (variant === "backlog") {
+        addMenuAction("Move selected to Completed", () =>
+          runBulk("status", "completed")
+        );
+        addMenuAction("Mark selected as Dropped", () =>
+          runBulk("status", "dropped")
+        );
+      } else if (variant === "completed") {
+        addMenuAction("Move selected to Backlog", () =>
+          runBulk("status", "unplayed")
+        );
+      } else if (variant === "wishlist") {
+        addMenuAction("Move selected to Cart", () =>
+          runBulk("move_cart")
+        );
+      } else if (variant === "library") {
+        addMenuAction("Change collection…", () => {
+          const value = window.prompt("Collection for selected games:");
+          if (value && value.trim()) runBulk("collection", value.trim());
+        });
+        addMenuAction("Change system…", () => {
+          const value = window.prompt("System for selected games:");
+          if (value && value.trim()) runBulk("system", value.trim());
+        });
+      }
+      menu.hidden = false;
+      positionMenu(x, y);
+      return;
+    }
+
     const title = row.dataset.title || "this item";
 
     if (row.dataset.statusUrl) {
@@ -289,12 +332,170 @@
     }
 
     menu.hidden = false;
+    positionMenu(x, y);
+  }
+
+  function positionMenu(x, y) {
     const rect = menu.getBoundingClientRect();
     const left = Math.max(8, Math.min(x, window.innerWidth - rect.width - 8));
     const top = Math.max(8, Math.min(y, window.innerHeight - rect.height - 8));
     menu.style.left = `${left}px`;
     menu.style.top = `${top}px`;
   }
+
+  function setRowSelected(row, selected) {
+    row.classList.toggle("is-selected", selected);
+    const button = row.querySelector("[data-capsule-select]");
+    if (button) {
+      button.setAttribute("aria-pressed", selected ? "true" : "false");
+    }
+  }
+
+  function selectedRows() {
+    return Array.from(document.querySelectorAll("[data-bulk-id].is-selected"));
+  }
+
+  function updateBulkBar() {
+    if (!bulkBar) return;
+    const count = selectedRows().length;
+    bulkBar.hidden = !(selectMode || count > 0);
+    const label = bulkBar.querySelector("[data-bulk-count]");
+    if (label) label.textContent = String(count);
+    bulkBar
+      .querySelectorAll("[data-bulk-action], [data-bulk-select]")
+      .forEach((control) => {
+        control.disabled = count === 0;
+      });
+  }
+
+  function clearSelection() {
+    document.querySelectorAll("[data-bulk-id].is-selected").forEach((row) => {
+      setRowSelected(row, false);
+    });
+    updateBulkBar();
+  }
+
+  function setSelectMode(enabled) {
+    selectMode = enabled;
+    document.documentElement.classList.toggle("select-mode", enabled);
+    if (selectToggle) {
+      selectToggle.classList.toggle("active", enabled);
+      selectToggle.setAttribute("aria-pressed", enabled ? "true" : "false");
+      selectToggle.textContent = enabled ? "Done" : "Select";
+    }
+    if (!enabled) clearSelection();
+    updateBulkBar();
+  }
+
+  async function runBulk(action, value = "") {
+    const rows = selectedRows();
+    if (!rows.length || !bulkBar) return;
+    if (action === "delete") {
+      const entity = bulkBar.dataset.bulkEntity || "";
+      const noun = rows.length === 1 ? "item" : "items";
+      let message = `Delete ${rows.length} selected ${noun}?`;
+      if (entity === "cart") {
+        message = `Remove ${rows.length} selected ${noun} from the cart?`;
+      } else if (entity === "wishlist") {
+        message = `Delete ${rows.length} selected wishlist ${noun}?`;
+      } else {
+        message = `Delete ${rows.length} selected ${noun}? This removes them from all tabs.`;
+      }
+      if (!window.confirm(message)) return;
+    }
+    const params = new URLSearchParams({
+      entity: bulkBar.dataset.bulkEntity || "",
+      action,
+    });
+    rows.forEach((row) => params.append("ids", row.dataset.bulkId || ""));
+    if (value) params.set("value", value);
+    bulkBar.classList.add("is-busy");
+    try {
+      const response = await fetch("/bulk", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: params,
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok || !data || !data.ok) throw new Error("Bulk failed");
+      window.location.reload();
+    } catch (error) {
+      bulkBar.classList.remove("is-busy");
+      showToast("Could not apply the bulk action.");
+    }
+  }
+
+  document.addEventListener(
+    "click",
+    (event) => {
+      if (!selectMode) return;
+      if (event.target.closest("[data-select-toggle], [data-bulk-bar]")) return;
+      const row = event.target.closest("[data-entity][data-bulk-id]");
+      if (!row) return;
+      if (
+        event.target.closest(
+          "button, input, select, textarea, label, [data-chip-field]"
+        )
+      ) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      setRowSelected(row, !row.classList.contains("is-selected"));
+      updateBulkBar();
+    },
+    true
+  );
+
+  document.addEventListener("click", (event) => {
+    const capsuleSelect = event.target.closest("[data-capsule-select]");
+    if (capsuleSelect) {
+      event.preventDefault();
+      const row = capsuleSelect.closest("[data-bulk-id]");
+      if (row) {
+        setRowSelected(row, !row.classList.contains("is-selected"));
+        updateBulkBar();
+      }
+      return;
+    }
+
+    const toggle = event.target.closest("[data-select-toggle]");
+    if (toggle) {
+      setSelectMode(!selectMode);
+      return;
+    }
+    if (!selectMode || !bulkBar) return;
+    if (event.target.closest("[data-bulk-exit]")) {
+      setSelectMode(false);
+      return;
+    }
+    if (event.target.closest("[data-bulk-clear]")) {
+      clearSelection();
+      return;
+    }
+    if (event.target.closest("[data-bulk-select-all]")) {
+      document.querySelectorAll("[data-bulk-id]").forEach((row) => {
+        setRowSelected(row, true);
+      });
+      updateBulkBar();
+      return;
+    }
+    const actionButton = event.target.closest("[data-bulk-action]");
+    if (actionButton) {
+      let value = actionButton.dataset.bulkValue || "";
+      if (actionButton.dataset.bulkValueFrom) {
+        const select = bulkBar.querySelector(
+          `[data-bulk-select="${actionButton.dataset.bulkValueFrom}"]`
+        );
+        value = select ? select.value : "";
+        if (!value) {
+          showToast("Choose a value first.");
+          return;
+        }
+      }
+      runBulk(actionButton.dataset.bulkAction, value);
+    }
+  });
 
   document.addEventListener("contextmenu", (event) => {
     const row = event.target.closest("[data-entity]");
@@ -969,6 +1170,7 @@
           resultsContainer.classList.remove("is-search-loading");
           updateCounts(doc);
           initCoverImages(next);
+          if (selectMode) clearSelection();
         })
         .catch((error) => {
           if (error.name === "AbortError") return;

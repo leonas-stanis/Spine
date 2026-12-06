@@ -25,6 +25,7 @@ from views_backlog import (
     delete_game_from_database,
     update_game_field,
 )
+from views_bulk import bulk_action
 from views_cart import (
     cart,
     cart_checkout,
@@ -110,6 +111,7 @@ routes = [
     Route("/games/{game_id:int}/grids", game_grids),
     Route("/games/{game_id:int}/igdb-cover", game_igdb_cover),
     Route("/games/{game_id:int}/igdb-cover", game_igdb_cover_save, methods=["POST"]),
+    Route("/bulk", bulk_action, methods=["POST"]),
     Route("/games/{game_id:int}/details", game_details_update, methods=["POST"]),
     Route("/games/{game_id:int}/field", update_game_field, methods=["POST"]),
     Route("/games/{game_id:int}/delete", delete_game_from_database, methods=["POST"]),
