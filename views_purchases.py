@@ -74,6 +74,7 @@ def purchases(request: Request):
             p.purchased_on,
             p.purchase_date_confidence,
             s.name AS store_name,
+            g.id AS game_id,
             g.canonical_title
         FROM purchases p
         JOIN games g ON g.id = p.game_id

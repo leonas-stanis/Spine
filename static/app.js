@@ -4,6 +4,9 @@
   const modalBody = modal ? modal.querySelector(".modal-body") : null;
   const deleteModal = document.getElementById("delete-modal");
   const statsModal = document.getElementById("stats-modal");
+  const listStatsModal = document.getElementById("list-stats-modal");
+  const detailModal = document.getElementById("detail-modal");
+  const detailModalBody = detailModal ? detailModal.querySelector(".modal-body") : null;
   const deleteTitle = document.getElementById("delete-modal-title");
   const deleteMessage = document.getElementById("delete-modal-message");
   const deleteListButton = document.getElementById("delete-list-button");
@@ -20,6 +23,7 @@
 
   let activeChip = null;
   let deleteRow = null;
+  let detailRequestId = 0;
 
   const statusLabels = {
     unplayed: "Unplayed",
@@ -320,6 +324,8 @@
     if (modal && modal.open) modal.close();
     if (deleteModal && deleteModal.open) deleteModal.close();
     if (statsModal && statsModal.open) statsModal.close();
+    if (listStatsModal && listStatsModal.open) listStatsModal.close();
+    if (detailModal && detailModal.open) detailModal.close();
   });
 
   async function openModal(url) {
@@ -341,6 +347,38 @@
     });
     modal.addEventListener("close", () => {
       if (modalBody) modalBody.innerHTML = "";
+    });
+  }
+
+  async function openDetailModal(url) {
+    if (!detailModal || !detailModalBody) return;
+    detailRequestId += 1;
+    const requestId = detailRequestId;
+    detailModalBody.innerHTML = '<p class="muted modal-loading">Loading…</p>';
+    detailModal.showModal();
+    try {
+      const separator = url.includes("?") ? "&" : "?";
+      const response = await fetch(`${url}${separator}modal=1`, {
+        headers: { "X-Requested-With": "XMLHttpRequest" },
+      });
+      if (!response.ok) throw new Error("Could not load the game.");
+      const html = await response.text();
+      if (requestId !== detailRequestId || !detailModal.open) return;
+      detailModalBody.innerHTML = html;
+    } catch (error) {
+      if (requestId !== detailRequestId || !detailModal.open) return;
+      detailModalBody.innerHTML =
+        '<p class="alert modal-loading">Could not load the game details.</p>';
+    }
+  }
+
+  if (detailModal) {
+    detailModal.addEventListener("click", (event) => {
+      if (event.target === detailModal) detailModal.close();
+    });
+    detailModal.addEventListener("close", () => {
+      detailRequestId += 1;
+      if (detailModalBody) detailModalBody.innerHTML = "";
     });
   }
 
@@ -366,6 +404,56 @@
     if (event.target.closest("[data-close-stats]") && statsModal && statsModal.open) {
       statsModal.close();
     }
+    if (
+      event.target.closest("[data-open-list-stats]") &&
+      listStatsModal &&
+      !listStatsModal.open
+    ) {
+      listStatsModal.showModal();
+    }
+    if (
+      event.target.closest("[data-close-list-stats]") &&
+      listStatsModal &&
+      listStatsModal.open
+    ) {
+      listStatsModal.close();
+    }
+    if (event.target.closest("[data-close-detail]") && detailModal && detailModal.open) {
+      detailModal.close();
+    }
+    const detailLink = event.target.closest("a[data-game-detail]");
+    if (
+      detailLink &&
+      detailModal &&
+      event.button === 0 &&
+      !event.metaKey &&
+      !event.ctrlKey &&
+      !event.shiftKey &&
+      !event.altKey
+    ) {
+      event.preventDefault();
+      hideMenu();
+      hidePopover();
+      openDetailModal(detailLink.getAttribute("href"));
+      return;
+    }
+
+    const detailRow = event.target.closest("[data-detail-url]");
+    if (
+      detailRow &&
+      detailModal &&
+      event.button === 0 &&
+      !event.metaKey &&
+      !event.ctrlKey &&
+      !event.shiftKey &&
+      !event.altKey &&
+      !event.target.closest("a, button, input, select, textarea, label, [data-chip-field]")
+    ) {
+      event.preventDefault();
+      hideMenu();
+      hidePopover();
+      openDetailModal(detailRow.dataset.detailUrl);
+    }
   });
 
   if (deleteListButton) {
@@ -385,6 +473,94 @@
       submitForm(url, { return_to: currentReturnTo() });
     });
   }
+
+  function syncTitleQueue(form) {
+    const list = form.querySelector("[data-title-queue]");
+    const hidden = form.querySelector('textarea[name="titles"]');
+    if (!list || !hidden) return [];
+    const titles = Array.from(list.querySelectorAll("li > span"))
+      .map((item) => item.textContent.trim())
+      .filter(Boolean);
+    hidden.value = titles.join("\n");
+    const count = form.querySelector("[data-queue-count]");
+    if (count) count.textContent = String(titles.length);
+    const empty = form.querySelector("[data-queue-empty]");
+    if (titles.length && empty) empty.hidden = true;
+    return titles;
+  }
+
+  function addQueuedTitle(form, value) {
+    const title = value.trim();
+    const list = form.querySelector("[data-title-queue]");
+    if (!title || !list) return false;
+    const item = document.createElement("li");
+    const label = document.createElement("span");
+    label.textContent = title;
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "clear";
+    remove.dataset.queueRemove = "";
+    remove.setAttribute("aria-label", `Remove ${title}`);
+    remove.textContent = "×";
+    item.append(label, remove);
+    list.append(item);
+    syncTitleQueue(form);
+    return true;
+  }
+
+  document.addEventListener(
+    "submit",
+    (event) => {
+      const form = event.target.closest("form[data-title-queue-form]");
+      if (!form) return;
+      const input = form.querySelector("[data-queue-input]");
+      if (input && input.value.trim()) {
+        addQueuedTitle(form, input.value);
+        input.value = "";
+      }
+      const titles = syncTitleQueue(form);
+      if (titles.length) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const empty = form.querySelector("[data-queue-empty]");
+      if (empty) empty.hidden = false;
+      if (input) input.focus();
+    },
+    true
+  );
+
+  document.addEventListener("click", (event) => {
+    const addButton = event.target.closest("[data-queue-add]");
+    if (addButton) {
+      const form = addButton.closest("[data-title-queue-form]");
+      const input = form ? form.querySelector("[data-queue-input]") : null;
+      if (form && input) {
+        addQueuedTitle(form, input.value);
+        input.value = "";
+        input.focus();
+      }
+      return;
+    }
+
+    const removeButton = event.target.closest("[data-queue-remove]");
+    if (removeButton) {
+      const form = removeButton.closest("[data-title-queue-form]");
+      const item = removeButton.closest("li");
+      if (item) item.remove();
+      if (form) syncTitleQueue(form);
+    }
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter") return;
+    const input = event.target.closest("[data-queue-input]");
+    if (!input) return;
+    event.preventDefault();
+    const form = input.closest("[data-title-queue-form]");
+    if (!form) return;
+    addQueuedTitle(form, input.value);
+    input.value = "";
+  });
 
   if (modalBody) {
     modalBody.addEventListener("submit", async (event) => {
@@ -748,6 +924,63 @@
 
     if (statsModal.dataset.openOnLoad === "1") {
       statsModal.showModal();
+      const url = new URL(window.location.href);
+      if (url.searchParams.has("stats")) {
+        url.searchParams.delete("stats");
+        window.history.replaceState({}, "", url);
+      }
+    }
+  }
+
+  const coverImages = document.querySelectorAll("img[data-cover-url]");
+
+  function loadCover(image) {
+    const url = image.dataset.coverUrl;
+    if (!url) return;
+    fetch(url, { headers: { "X-Requested-With": "XMLHttpRequest" } })
+      .then(async (response) => {
+        const data = await response.json().catch(() => null);
+        if (!response.ok || !data || !data.url) throw new Error("No cover");
+        image.addEventListener(
+          "load",
+          () => {
+            image.classList.remove("is-loading");
+            image.classList.add("is-loaded");
+          },
+          { once: true }
+        );
+        image.addEventListener("error", () => image.classList.add("is-failed"), {
+          once: true,
+        });
+        image.src = data.url;
+      })
+      .catch(() => image.classList.add("is-failed"));
+  }
+
+  if (coverImages.length) {
+    if ("IntersectionObserver" in window) {
+      const coverObserver = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (!entry.isIntersecting) continue;
+            coverObserver.unobserve(entry.target);
+            loadCover(entry.target);
+          }
+        },
+        { rootMargin: "300px 0px" }
+      );
+      coverImages.forEach((image) => coverObserver.observe(image));
+    } else {
+      coverImages.forEach(loadCover);
+    }
+  }
+
+  if (listStatsModal) {
+    listStatsModal.addEventListener("click", (event) => {
+      if (event.target === listStatsModal) listStatsModal.close();
+    });
+    if (listStatsModal.dataset.openOnLoad === "1") {
+      listStatsModal.showModal();
       const url = new URL(window.location.href);
       if (url.searchParams.has("stats")) {
         url.searchParams.delete("stats");

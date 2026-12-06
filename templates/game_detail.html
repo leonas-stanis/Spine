@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}{{ game["canonical_title"] }} · Games{% endblock %}
+{% block content %}
+<div class="game-detail-head">
+  <a class="back-link" href="{{ back_url }}">← Back to {{ list_label }}</a>
+  <h1>{{ game["canonical_title"] }}</h1>
+</div>
+
+{% include "_game_detail_content.html" %}
+
+{% if game["note"] %}
+  <section class="game-note">
+    <h2>Note / review</h2>
+    <p>{{ game["note"] }}</p>
+  </section>
+{% endif %}
+{% endblock %}

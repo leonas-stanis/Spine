@@ -6,9 +6,12 @@ from typing import Any
 
 from starlette.templating import Jinja2Templates
 
+from env import load_env
 from game_titles import format_minutes
 
 BASE_DIR = Path(__file__).resolve().parent
+load_env(BASE_DIR / ".env")
+
 DB_PATH = BASE_DIR / "data" / "games.db"
 ALIASES_PATH = BASE_DIR / "data" / "manual_aliases.csv"
 SOURCE_ALIASES_PATH = BASE_DIR / "data" / "source_aliases.csv"
@@ -97,7 +100,38 @@ def status_label(value: Any) -> str:
     return STATUS_LABELS.get(str(value), str(value))
 
 
+def format_duration(value: Any) -> str:
+    if value is None:
+        return "—"
+    try:
+        minutes = max(0, int(value))
+    except (TypeError, ValueError):
+        return "—"
+    if minutes == 0:
+        return "0 minutes"
+
+    minutes_per_year = 365 * 24 * 60
+    minutes_per_month = minutes_per_year // 12
+    years, remainder = divmod(minutes, minutes_per_year)
+    months, remainder = divmod(remainder, minutes_per_month)
+    days, remainder = divmod(remainder, 24 * 60)
+    hours, minutes = divmod(remainder, 60)
+
+    parts = []
+    for amount, unit in (
+        (years, "year"),
+        (months, "month"),
+        (days, "day"),
+        (hours, "hour"),
+        (minutes, "minute"),
+    ):
+        if amount:
+            parts.append(f"{amount} {unit}{'' if amount == 1 else 's'}")
+    return ", ".join(parts)
+
+
 templates.env.filters["hms"] = format_minutes
+templates.env.filters["duration"] = format_duration
 templates.env.filters["money"] = format_money
 templates.env.filters["date"] = format_date
 templates.env.filters["status_label"] = status_label

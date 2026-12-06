@@ -1,0 +1,170 @@
+<dialog
+  id="list-stats-modal"
+  class="modal stats-modal"
+  {% if open_stats %}data-open-on-load="1"{% endif %}
+>
+  <div class="modal-body">
+    <div class="modal-head">
+      <h2>{{ stats_heading }}</h2>
+      <button type="button" class="modal-close" data-close-list-stats aria-label="Close">×</button>
+    </div>
+
+    <div class="stats-body">
+      <div class="stats-grid">
+        <div class="stat-card stat-card-accent">
+          <span class="stat-label">{{ stats_games_label }}</span>
+          <span class="stat-value">{{ stats.games }}</span>
+        </div>
+        {% for item in stats.statuses %}
+          <div class="stat-card">
+            <span class="stat-label">{{ item.status|status_label }}</span>
+            <span class="stat-value">{{ item.games }}</span>
+          </div>
+        {% endfor %}
+        <div class="stat-card">
+          <span class="stat-label">With Time Data</span>
+          <span class="stat-value">{{ stats.with_time }}</span>
+        </div>
+      </div>
+
+      <div class="stats-section">
+        <h3>Time to beat</h3>
+        <div class="stats-grid stats-grid-compact">
+          <div class="stat-card">
+            <span class="stat-label">Total Time</span>
+            <span class="stat-value">{{ stats.total_minutes|duration }}</span>
+            <span class="stat-sub">{{ stats.total_minutes|hms }}</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Average Time</span>
+            <span class="stat-value">{{ stats.average_minutes|duration }}</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Shortest Game</span>
+            <span class="stat-value">{{ stats.shortest_minutes|duration }}</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Longest Game</span>
+            <span class="stat-value">{{ stats.longest_minutes|duration }}</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Missing Time</span>
+            <span class="stat-value">{{ stats.missing_time }}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="stats-section">
+        <h3>By status</h3>
+        <div class="stats-table-wrap">
+          <table class="stats-table">
+            <thead>
+              <tr>
+                <th>Status</th>
+                <th class="num">Games</th>
+                <th class="num">Share</th>
+                <th class="num">Total Time</th>
+                <th class="num">Average Time</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for item in stats.statuses %}
+                <tr>
+                  <td>{{ item.status|status_label }}</td>
+                  <td class="num">{{ item.games }}</td>
+                  <td class="num">{{ "%.1f"|format(item.share) }}%</td>
+                  <td class="num">{{ item.total_minutes|duration }}</td>
+                  <td class="num">{{ item.average_minutes|duration }}</td>
+                </tr>
+              {% else %}
+                <tr><td colspan="5" class="empty">No games in this list.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="stats-section">
+        <h3>By system</h3>
+        <div class="stats-table-wrap">
+          <table class="stats-table">
+            <thead>
+              <tr>
+                <th>System</th>
+                <th class="num">Games</th>
+                <th class="num">Share</th>
+                <th class="num">Total Time</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for item in stats.systems %}
+                <tr>
+                  <td>{{ item.system }}</td>
+                  <td class="num">{{ item.games }}</td>
+                  <td class="num">{{ "%.1f"|format(item.share) }}%</td>
+                  <td class="num">{{ item.total_minutes|duration }}</td>
+                </tr>
+              {% else %}
+                <tr><td colspan="4" class="empty">No games in this list.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="stats-section">
+        <h3>By play on</h3>
+        <div class="stats-table-wrap">
+          <table class="stats-table">
+            <thead>
+              <tr>
+                <th>Play on</th>
+                <th class="num">Games</th>
+                <th class="num">Share</th>
+                <th class="num">Total Time</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for item in stats.play_devices %}
+                <tr>
+                  <td>{{ item.play_device }}</td>
+                  <td class="num">{{ item.games }}</td>
+                  <td class="num">{{ "%.1f"|format(item.share) }}%</td>
+                  <td class="num">{{ item.total_minutes|duration }}</td>
+                </tr>
+              {% else %}
+                <tr><td colspan="4" class="empty">No games in this list.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="stats-section">
+        <h3>Longest games</h3>
+        <div class="stats-table-wrap">
+          <table class="stats-table">
+            <thead>
+              <tr>
+                <th>Title</th>
+                <th>Status</th>
+                <th class="num">Time to beat</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for game in stats.longest_games %}
+                <tr>
+                  <td>{{ game.title }}</td>
+                  <td>{{ game.status|status_label }}</td>
+                  <td class="num">{{ game.minutes|duration }}</td>
+                </tr>
+              {% else %}
+                <tr><td colspan="3" class="empty">No time data yet.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</dialog>

@@ -24,6 +24,7 @@ def wishlists(request: Request):
     sql = f"""
         SELECT
             w.id,
+            w.game_id,
             w.raw_title,
             w.platform_label,
             g.canonical_title

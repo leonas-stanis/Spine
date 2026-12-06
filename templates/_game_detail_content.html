@@ -1,0 +1,81 @@
+<div class="detail-meta">
+  {% if game["status"] %}
+    <span class="badge status-{{ game["status"] }}">{{ game["status"]|status_label }}</span>
+  {% endif %}
+  {% if game["systems"] %}
+    <span class="tag">{{ game["systems"] }}</span>
+  {% endif %}
+  {% if game["play_device"] %}
+    <span class="tag">{{ game["play_device"] }}</span>
+  {% endif %}
+  {% if game["time_to_beat_minutes"] is not none %}
+    <span class="tag">{{ game["time_to_beat_minutes"]|hms }} to beat</span>
+  {% endif %}
+  {% for collection in collections %}
+    <span class="tag">{{ collection }}</span>
+  {% endfor %}
+</div>
+
+<div class="game-detail">
+  <aside class="game-detail-art">
+    {% if media.grid.status == "ok" %}
+      <a href="{{ media.grid.url }}" target="_blank" rel="noopener">
+        <img
+          src="{{ media.grid.url }}"
+          alt="{{ game["canonical_title"] }} cover art"
+          width="{{ media.grid.width }}"
+          height="{{ media.grid.height }}"
+          loading="lazy"
+        >
+      </a>
+      <p class="detail-credit">
+        Cover from
+        <a href="https://www.steamgriddb.com/game/{{ media.grid.game_id }}" target="_blank" rel="noopener">SteamGridDB</a>{% if media.grid.author %} · {{ media.grid.author }}{% endif %}
+      </p>
+    {% else %}
+      <div class="detail-placeholder">
+        <span>{{ media.grid.message }}</span>
+      </div>
+    {% endif %}
+  </aside>
+
+  <section class="game-detail-info">
+    <h2>About</h2>
+    {% if media.description.status == "ok" %}
+      <p class="game-description">{{ media.description.description }}</p>
+      <p class="detail-credit">
+        Description from
+        <a href="{{ media.description.url }}" target="_blank" rel="noopener">{{ media.description.source }}</a>
+      </p>
+    {% else %}
+      <p class="muted">{{ media.description.message }}</p>
+    {% endif %}
+
+    <dl class="detail-facts">
+      <div>
+        <dt>List</dt>
+        <dd>{{ list_label }}</dd>
+      </div>
+      <div>
+        <dt>Status</dt>
+        <dd>{{ game["status"]|status_label }}</dd>
+      </div>
+      <div>
+        <dt>System(s)</dt>
+        <dd>{{ game["systems"] or "—" }}</dd>
+      </div>
+      <div>
+        <dt>Play on</dt>
+        <dd>{{ game["play_device"] or "—" }}</dd>
+      </div>
+      <div>
+        <dt>Time to beat</dt>
+        <dd>{{ game["time_to_beat_minutes"]|hms }}</dd>
+      </div>
+      <div>
+        <dt>Collections</dt>
+        <dd>{{ collections|join(", ") if collections else "—" }}</dd>
+      </div>
+    </dl>
+  </section>
+</div>

@@ -17,6 +17,7 @@ from database import (
     delete_game_record,
     ensure_game_in_backlog,
     game_chip_options,
+    game_list_statistics,
     get_game,
     get_or_create_play_device,
     remove_game_from_list,
@@ -71,6 +72,7 @@ def backlog(request: Request):
     with db() as connection:
         rows = connection.execute(sql, params).fetchall()
         chip_options = game_chip_options(connection, "backlog")
+        stats = game_list_statistics(connection, "backlog")
 
     return templates.TemplateResponse(
         request,
@@ -86,6 +88,8 @@ def backlog(request: Request):
             "sort": sort,
             "dir": direction,
             "sort_links": sort_links,
+            "stats": stats,
+            "open_stats": request.query_params.get("stats") == "1",
         },
     )
 
@@ -121,6 +125,7 @@ def completed(request: Request):
     with db() as connection:
         rows = connection.execute(sql, params).fetchall()
         chip_options = game_chip_options(connection, "completed")
+        stats = game_list_statistics(connection, "completed")
 
     return templates.TemplateResponse(
         request,
@@ -136,6 +141,8 @@ def completed(request: Request):
             "sort": sort,
             "dir": direction,
             "sort_links": sort_links,
+            "stats": stats,
+            "open_stats": request.query_params.get("stats") == "1",
         },
     )
 

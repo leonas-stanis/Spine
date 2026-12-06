@@ -1,0 +1,68 @@
+<form
+  method="post"
+  action="{{ action }}"
+  class="record-form"
+  data-title-queue-form
+>
+  {% if error %}
+    <div class="alert" role="alert">{{ error }}</div>
+  {% endif %}
+
+  <div class="field">
+    <label for="add-title-input">Game title</label>
+    <div class="queue-input-row">
+      <input
+        id="add-title-input"
+        type="text"
+        placeholder="Type a title and press Enter"
+        autocomplete="off"
+        data-queue-input
+      >
+      <button type="button" class="button secondary" data-queue-add>Add title</button>
+    </div>
+  </div>
+
+  <div class="add-title-options">
+    <div class="field">
+      <label for="add-title-system">System</label>
+      <select id="add-title-system" name="system" required>
+        {% for value, label in systems %}
+          <option value="{{ value }}"{% if selected_system == value %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="add-title-collection">Collection</label>
+      <select id="add-title-collection" name="collection">
+        {% for collection in collections %}
+          <option value="{{ collection }}"{% if selected_collection == collection %} selected{% endif %}>{{ collection }}</option>
+        {% endfor %}
+      </select>
+    </div>
+  </div>
+
+  <div class="field">
+    <span class="queue-label">Queued titles (<span data-queue-count>{{ queued_titles|length }}</span>)</span>
+    <ul class="title-queue" data-title-queue>
+      {% for title in queued_titles %}
+        <li>
+          <span>{{ title }}</span>
+          <button type="button" class="clear" data-queue-remove aria-label="Remove {{ title }}">×</button>
+        </li>
+      {% endfor %}
+    </ul>
+    <p class="field-help" data-queue-empty hidden>Add at least one title.</p>
+  </div>
+
+  <textarea name="titles" hidden>{{ queued_titles|join('\n') }}</textarea>
+
+  <div class="form-actions">
+    <button type="submit">Add titles</button>
+    {% if modal %}
+      <button type="button" class="clear" data-close-modal>Cancel</button>
+    {% else %}
+      <a class="clear" href="{{ cancel_url }}">Cancel</a>
+    {% endif %}
+  </div>
+</form>

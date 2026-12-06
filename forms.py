@@ -347,69 +347,34 @@ def backlog_add_from_library_form_context(
     }
 
 
-def add_rom_form_context(
+def add_title_form_context(
     connection: sqlite3.Connection,
     *,
     values: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     values = values or {}
-    options = [("", "Choose system")] + platform_choices(connection)
-    fields = [
-        {
-            "name": "title",
-            "label": "Game title",
-            "type": "text",
-            "value": values.get("title", ""),
-            "required": True,
-            "placeholder": "Game title",
-        },
-        {
-            "name": "system",
-            "label": "System",
-            "type": "select",
-            "value": values.get("system", ""),
-            "options": options,
-            "required": True,
-        },
+    systems = [("", "Choose system")] + platform_choices(connection)
+    collections = [
+        row["name"]
+        for row in connection.execute(
+            "SELECT name FROM library_collections ORDER BY id"
+        )
+    ]
+    selected_collection = values.get("collection", "") or "Emulation"
+    if selected_collection not in collections:
+        collections.append(selected_collection)
+    queued_titles = [
+        line.strip()
+        for line in values.get("titles", "").splitlines()
+        if line.strip()
     ]
     return {
-        "form_title": "Add ROM",
-        "fields": fields,
-        "datalists": {},
-        "active_tab": "libraries",
-        "cancel_url": "/libraries",
-    }
-
-
-def add_switch2_form_context(
-    connection: sqlite3.Connection,
-    *,
-    values: dict[str, str] | None = None,
-) -> dict[str, Any]:
-    values = values or {}
-    options = platform_choices(connection, ("Nintendo Switch 2",))
-    fields = [
-        {
-            "name": "title",
-            "label": "Game title",
-            "type": "text",
-            "value": values.get("title", ""),
-            "required": True,
-            "placeholder": "Game title",
-        },
-        {
-            "name": "system",
-            "label": "System",
-            "type": "select",
-            "value": values.get("system", "Nintendo Switch 2"),
-            "options": options,
-            "required": True,
-        },
-    ]
-    return {
-        "form_title": "Add Switch 2 Game",
-        "fields": fields,
-        "datalists": {},
+        "form_title": "Add title",
+        "systems": systems,
+        "collections": collections,
+        "selected_system": values.get("system", ""),
+        "selected_collection": selected_collection,
+        "queued_titles": queued_titles,
         "active_tab": "libraries",
         "cancel_url": "/libraries",
     }

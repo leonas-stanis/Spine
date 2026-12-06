@@ -1,0 +1,58 @@
+<div class="modal-head">
+  <h2>{{ game["canonical_title"] }}</h2>
+  <button type="button" class="modal-close" data-close-detail aria-label="Close">×</button>
+</div>
+<div class="detail-modal-body">
+  {% include "_game_detail_content.html" %}
+
+  <section class="detail-edit">
+    <h3>Edit game</h3>
+    <form method="post" action="/games/{{ game["id"] }}/details" class="record-form">
+      <input type="hidden" name="return_to" value="{{ return_to }}">
+
+      <div class="detail-edit-grid">
+        <div class="field">
+          <label for="detail-status">Status</label>
+          <select id="detail-status" name="status">
+            {% for value, label in status_options %}
+              <option value="{{ value }}"{% if (game["status"] or "") == value %} selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="detail-systems">System</label>
+          <select id="detail-systems" name="systems">
+            {% for value, label in system_options %}
+              <option value="{{ value }}"{% if (game["systems"] or "") == value %} selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="detail-play-on">Play on</label>
+          <select id="detail-play-on" name="play_on">
+            {% for value, label in play_on_options %}
+              <option value="{{ value }}"{% if (game["play_device"] or "") == value %} selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="detail-note">Note / review</label>
+        <textarea
+          id="detail-note"
+          name="note"
+          rows="6"
+          placeholder="Write a note or review for this game…"
+        >{{ game["note"] or "" }}</textarea>
+      </div>
+
+      <div class="form-actions">
+        <button type="submit" class="button">Save changes</button>
+        <button type="button" class="clear" data-close-detail>Cancel</button>
+      </div>
+    </form>
+  </section>
+</div>

@@ -75,6 +75,25 @@ def db_connect() -> sqlite3.Connection:
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA foreign_keys = ON")
     connection.execute("PRAGMA busy_timeout = 5000")
+    columns = {
+        row["name"]
+        for row in connection.execute("PRAGMA table_info(games)")
+    }
+    if "note" not in columns:
+        connection.execute("ALTER TABLE games ADD COLUMN note TEXT")
+        connection.commit()
+    connection.execute(
+        """
+        CREATE TABLE IF NOT EXISTS game_covers (
+            game_id    INTEGER PRIMARY KEY REFERENCES games(id) ON DELETE CASCADE,
+            url        TEXT NOT NULL,
+            width      INTEGER,
+            height     INTEGER,
+            fetched_at TEXT NOT NULL DEFAULT (datetime('now'))
+        )
+        """
+    )
+    connection.commit()
     return connection
 
 
@@ -900,6 +919,155 @@ def purchase_statistics(connection: sqlite3.Connection) -> dict[str, Any]:
         "top_year": top_year,
         "top_purchases": top_purchase_rows,
     }
+
+def game_list_statistics(
+    connection: sqlite3.Connection,
+    list_name: str,
+) -> dict[str, Any]:
+    params = (list_name,)
+    summary = connection.execute(
+        """
+        SELECT
+            COUNT(*) AS games,
+            COALESCE(SUM(CASE WHEN status = 'unplayed' THEN 1 ELSE 0 END), 0) AS unplayed,
+            COALESCE(SUM(CASE WHEN status = 'playing' THEN 1 ELSE 0 END), 0) AS playing,
+            COALESCE(SUM(CASE WHEN time_to_beat_minutes IS NOT NULL THEN 1 ELSE 0 END), 0) AS with_time,
+            COALESCE(SUM(time_to_beat_minutes), 0) AS total_minutes,
+            COALESCE(AVG(time_to_beat_minutes), 0) AS average_minutes,
+            MIN(time_to_beat_minutes) AS shortest_minutes,
+            MAX(time_to_beat_minutes) AS longest_minutes
+        FROM games
+        WHERE list_name = ?
+        """,
+        params,
+    ).fetchone()
+
+    status_rows = connection.execute(
+        """
+        SELECT
+            status,
+            COUNT(*) AS games,
+            COALESCE(SUM(time_to_beat_minutes), 0) AS total_minutes,
+            COALESCE(AVG(time_to_beat_minutes), 0) AS average_minutes
+        FROM games
+        WHERE list_name = ?
+        GROUP BY status
+        ORDER BY status
+        """,
+        params,
+    ).fetchall()
+    system_rows = connection.execute(
+        """
+        SELECT
+            system,
+            COUNT(*) AS games,
+            COALESCE(SUM(time_to_beat_minutes), 0) AS total_minutes
+        FROM (
+            SELECT DISTINCT
+                g.id,
+                g.time_to_beat_minutes,
+                COALESCE(p.name, '—') AS system
+            FROM games g
+            LEFT JOIN game_platforms gp ON gp.game_id = g.id
+            LEFT JOIN platforms p ON p.id = gp.platform_id
+            WHERE g.list_name = ?
+        )
+        GROUP BY system
+        ORDER BY games DESC, system COLLATE NOCASE
+        """,
+        params,
+    ).fetchall()
+    device_rows = connection.execute(
+        """
+        SELECT
+            COALESCE(pd.name, '—') AS play_device,
+            COUNT(*) AS games,
+            COALESCE(SUM(g.time_to_beat_minutes), 0) AS total_minutes
+        FROM games g
+        LEFT JOIN play_devices pd ON pd.id = g.play_device_id
+        WHERE g.list_name = ?
+        GROUP BY pd.id, pd.name
+        ORDER BY games DESC, play_device COLLATE NOCASE
+        """,
+        params,
+    ).fetchall()
+    longest_rows = connection.execute(
+        """
+        SELECT id, canonical_title, status, time_to_beat_minutes
+        FROM games
+        WHERE list_name = ? AND time_to_beat_minutes IS NOT NULL
+        ORDER BY time_to_beat_minutes DESC, sort_title
+        LIMIT 5
+        """,
+        params,
+    ).fetchall()
+
+    games = int(summary["games"] or 0)
+
+    def share(count: int) -> float:
+        return count / games * 100 if games else 0.0
+
+    statuses = []
+    for row in status_rows:
+        count = int(row["games"] or 0)
+        statuses.append(
+            {
+                "status": row["status"],
+                "games": count,
+                "share": share(count),
+                "total_minutes": int(row["total_minutes"] or 0),
+                "average_minutes": round(float(row["average_minutes"] or 0)),
+            }
+        )
+
+    systems = []
+    for row in system_rows:
+        count = int(row["games"] or 0)
+        systems.append(
+            {
+                "system": row["system"],
+                "games": count,
+                "share": share(count),
+                "total_minutes": int(row["total_minutes"] or 0),
+            }
+        )
+
+    play_devices = []
+    for row in device_rows:
+        count = int(row["games"] or 0)
+        play_devices.append(
+            {
+                "play_device": row["play_device"],
+                "games": count,
+                "share": share(count),
+                "total_minutes": int(row["total_minutes"] or 0),
+            }
+        )
+
+    return {
+        "games": games,
+        "unplayed": int(summary["unplayed"] or 0),
+        "playing": int(summary["playing"] or 0),
+        "with_time": int(summary["with_time"] or 0),
+        "missing_time": games - int(summary["with_time"] or 0),
+        "total_minutes": int(summary["total_minutes"] or 0),
+        "average_minutes": round(float(summary["average_minutes"] or 0)),
+        "shortest_minutes": summary["shortest_minutes"],
+        "longest_minutes": summary["longest_minutes"],
+        "statuses": statuses,
+        "systems": systems,
+        "play_devices": play_devices,
+        "longest_games": [
+            {
+                "id": row["id"],
+                "title": row["canonical_title"],
+                "status": row["status"],
+                "minutes": int(row["time_to_beat_minutes"] or 0),
+            }
+            for row in longest_rows
+        ],
+    }
+
 
 def get_cart_budget(connection: sqlite3.Connection) -> float:
     row = connection.execute(

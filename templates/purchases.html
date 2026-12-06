@@ -5,7 +5,7 @@
   <div>
     <h1>Purchases</h1>
     <p class="muted">{{ rows|length }} purchases · {{ total|money }} spent</p>
-    <p class="row-hint">Right-click a row for actions. Click the store chip to change it.</p>
+    <p class="row-hint">Right-click a row for actions. Click a row for details. Click the store chip to change it.</p>
   </div>
   <div class="head-actions">
     <button class="button secondary" type="button" data-open-stats>Statistics</button>
@@ -45,12 +45,13 @@
         {% for row in group.rows %}
           <tr
             class="context-row"
-            data-entity="purchase"
-            data-title="{{ row["raw_title"] }}"
+          data-entity="purchase"
+          data-title="{{ row["raw_title"] }}"
+          data-detail-url="/games/{{ row["game_id"] }}"
             data-edit-url="/purchases/{{ row["id"] }}/edit"
             data-delete-url="/purchases/{{ row["id"] }}/delete"
           >
-            <td class="title">{{ row["raw_title"] }}</td>
+            <td class="title"><a href="/games/{{ row["game_id"] }}" data-game-detail>{{ row["raw_title"] }}</a></td>
             <td class="num">{{ row["price"]|money }}</td>
             <td class="chip-cell">
               <button

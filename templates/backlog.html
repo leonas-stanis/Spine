@@ -5,9 +5,10 @@
   <div>
     <h1>Backlog</h1>
     <p class="muted">{{ rows|length }} games</p>
-    <p class="row-hint">Right-click a row for actions. Click a chip to change it.</p>
+    <p class="row-hint">Right-click a row for actions. Click a row for details. Click a chip to change it.</p>
   </div>
   <div class="head-actions">
+    <button class="button secondary" type="button" data-open-list-stats>Statistics</button>
     <a class="button" href="/backlog/add-from-library" data-add-modal>Add from library</a>
     <div class="filters">
       <input type="search" name="q" value="{{ q }}" placeholder="Search title…" aria-label="Search backlog" data-live-search>
@@ -33,12 +34,13 @@
           data-entity="game"
           data-list="backlog"
           data-title="{{ row["canonical_title"] }}"
+          data-detail-url="/games/{{ row["id"] }}"
           data-edit-url="/backlog/{{ row["id"] }}/edit"
           data-delete-url="/backlog/{{ row["id"] }}/delete"
           data-delete-full-url="/games/{{ row["id"] }}/delete"
           data-status-url="/games/{{ row["id"] }}/field"
         >
-          <td class="title">{{ row["canonical_title"] }}</td>
+          <td class="title"><a href="/games/{{ row["id"] }}" data-game-detail>{{ row["canonical_title"] }}</a></td>
           <td class="chip-cell">
             <button
               type="button"
@@ -80,4 +82,8 @@
     </tbody>
   </table>
 </div>
+
+{% set stats_heading = "Backlog statistics" %}
+{% set stats_games_label = "Games in Backlog" %}
+{% include "_list_stats_modal.html" %}
 {% endblock %}

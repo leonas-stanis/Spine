@@ -10,6 +10,7 @@ DROP TABLE IF EXISTS purchases;
 DROP TABLE IF EXISTS library_items;
 DROP TABLE IF EXISTS title_aliases;
 DROP TABLE IF EXISTS game_platforms;
+DROP TABLE IF EXISTS game_covers;
 DROP TABLE IF EXISTS games;
 DROP TABLE IF EXISTS stores;
 DROP TABLE IF EXISTS play_devices;
@@ -46,6 +47,7 @@ CREATE TABLE games (
     list_name            TEXT CHECK (list_name IN ('backlog', 'completed') OR list_name IS NULL),
     time_to_beat_minutes INTEGER,
     play_device_id       INTEGER REFERENCES play_devices(id),
+    note                 TEXT,
     created_at           TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at           TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -54,6 +56,14 @@ CREATE TABLE game_platforms (
     game_id     INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
     platform_id INTEGER NOT NULL REFERENCES platforms(id),
     PRIMARY KEY (game_id, platform_id)
+);
+
+CREATE TABLE game_covers (
+    game_id    INTEGER PRIMARY KEY REFERENCES games(id) ON DELETE CASCADE,
+    url        TEXT NOT NULL,
+    width      INTEGER,
+    height     INTEGER,
+    fetched_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
 CREATE TABLE title_aliases (

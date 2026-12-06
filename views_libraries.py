@@ -17,12 +17,11 @@ from database import (
     set_game_platforms,
 )
 from forms import (
-    add_rom_form_context,
-    add_switch2_form_context,
+    add_title_form_context,
     library_form_context,
 )
 from game_titles import clean_title
-from validation import FormError, required_text
+from validation import FormError
 from web import (
     build_order_by,
     build_sort_links,
@@ -75,10 +74,12 @@ def libraries(request: Request):
             g.id AS game_id,
             g.canonical_title,
             lc.name AS collection,
+            gc.url AS cover_url,
             {PLATFORMS_SUBQUERY} AS platforms
         FROM library_items li
         JOIN games g ON g.id = li.game_id
         JOIN library_collections lc ON lc.id = li.collection_id
+        LEFT JOIN game_covers gc ON gc.game_id = g.id
         WHERE 1 = 1
         {collection_sql}
         {search_sql}
@@ -111,79 +112,67 @@ def libraries(request: Request):
         },
     )
 
-def libraries_add_rom(request: Request):
-    with db() as connection:
-        context = add_rom_form_context(connection)
-    return render_form(
+def _render_add_title(
+    request: Request,
+    context: dict,
+    *,
+    error: str | None = None,
+    status_code: int = 200,
+):
+    modal = request.query_params.get("modal") == "1"
+    action = "/libraries/add-title" + ("?modal=1" if modal else "")
+    return templates.TemplateResponse(
         request,
-        action="/libraries/add-rom",
-        submit_label="Add ROM",
-        modal=request.query_params.get("modal") == "1",
-        **context,
+        "add_title_modal.html" if modal else "add_title.html",
+        {
+            "request": request,
+            "action": action,
+            "error": error,
+            "modal": modal,
+            **context,
+        },
+        status_code=status_code,
     )
 
 
-async def libraries_add_rom_post(request: Request):
-    data = await read_form(request)
-    try:
-        with db(write=True) as connection:
-            title = required_text(data, "title", "Title")
-            system = clean_title(data.get("system", ""))
-            if not system:
-                raise FormError("Choose a system.")
-            game_id = get_or_create_game(connection, title, source="library:Emulation")
-            add_game_platform(connection, game_id, system)
-            ensure_library_item(connection, game_id, "Emulation", title)
-            ensure_game_in_backlog(connection, game_id)
-    except FormError as exc:
-        with db() as connection:
-            context = add_rom_form_context(connection, values=data)
-        return render_form(
-            request,
-            action="/libraries/add-rom",
-            submit_label="Add ROM",
-            error=str(exc),
-            status_code=400,
-            modal=request.query_params.get("modal") == "1",
-            **context,
-        )
-
-    return RedirectResponse("/libraries", status_code=303)
-
-
-def libraries_add_switch2(request: Request):
+def libraries_add_title(request: Request):
     with db() as connection:
-        context = add_switch2_form_context(connection)
-    return render_form(
-        request,
-        action="/libraries/add-switch2",
-        submit_label="Add Switch 2 Game",
-        modal=request.query_params.get("modal") == "1",
-        **context,
-    )
+        context = add_title_form_context(connection)
+    return _render_add_title(request, context)
 
 
-async def libraries_add_switch2_post(request: Request):
+async def libraries_add_title_post(request: Request):
     data = await read_form(request)
+    titles = [
+        line.strip()
+        for line in data.get("titles", "").splitlines()
+        if line.strip()
+    ]
     try:
+        if not titles:
+            raise FormError("Add at least one title.")
+        system = clean_title(data.get("system", ""))
+        if not system:
+            raise FormError("Choose a system.")
+        collection = clean_title(data.get("collection", "")) or "Emulation"
         with db(write=True) as connection:
-            title = required_text(data, "title", "Title")
-            system = clean_title(data.get("system", "")) or "Nintendo Switch 2"
-            game_id = get_or_create_game(connection, title, source="library:Switch 2")
-            add_game_platform(connection, game_id, system)
-            ensure_library_item(connection, game_id, "Switch 2", title)
-            ensure_game_in_backlog(connection, game_id)
+            for title in titles:
+                game_id = get_or_create_game(
+                    connection,
+                    title,
+                    source=f"library:{collection}",
+                )
+                add_game_platform(connection, game_id, system)
+                ensure_library_item(connection, game_id, collection, title)
+                ensure_game_in_backlog(connection, game_id)
     except FormError as exc:
         with db() as connection:
-            context = add_switch2_form_context(connection, values=data)
-        return render_form(
+            context = add_title_form_context(connection, values=data)
+        return _render_add_title(
             request,
-            action="/libraries/add-switch2",
-            submit_label="Add Switch 2 Game",
+            context,
             error=str(exc),
             status_code=400,
-            modal=request.query_params.get("modal") == "1",
-            **context,
         )
 
     return RedirectResponse("/libraries", status_code=303)

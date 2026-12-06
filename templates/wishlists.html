@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Wishlists · Games{% endblock %}
+{% block title %}Wishlists Â· Games{% endblock %}
 {% block content %}
 <div class="page-head">
   <div>
@@ -10,7 +10,7 @@
   <div class="head-actions">
     <a class="button" href="/wishlists/new" data-add-modal>Add item</a>
     <div class="filters">
-      <input type="search" name="q" value="{{ q }}" placeholder="Search wishlist…" aria-label="Search wishlists" data-live-search>
+      <input type="search" name="q" value="{{ q }}" placeholder="Search wishlistâ€¦" aria-label="Search wishlists" data-live-search>
     </div>
   </div>
 </div>
@@ -27,11 +27,16 @@
           class="list-row context-row"
           data-entity="wishlist"
           data-title="{{ row["raw_title"] }}"
+          {% if row["game_id"] %}data-detail-url="/games/{{ row["game_id"] }}"{% endif %}
           data-move-cart-url="/wishlists/{{ row["id"] }}/move-to-cart"
           data-edit-url="/wishlists/{{ row["id"] }}/edit"
           data-delete-url="/wishlists/{{ row["id"] }}/delete"
         >
-          <span>{{ row["raw_title"] }}</span>
+          {% if row["game_id"] %}
+            <a href="/games/{{ row["game_id"] }}" data-game-detail>{{ row["raw_title"] }}</a>
+          {% else %}
+            <span>{{ row["raw_title"] }}</span>
+          {% endif %}
         </li>
       {% else %}
         <li class="muted">No items matched.</li>
@@ -50,11 +55,16 @@
           class="list-row context-row"
           data-entity="wishlist"
           data-title="{{ row["raw_title"] }}"
+          {% if row["game_id"] %}data-detail-url="/games/{{ row["game_id"] }}"{% endif %}
           data-move-cart-url="/wishlists/{{ row["id"] }}/move-to-cart"
           data-edit-url="/wishlists/{{ row["id"] }}/edit"
           data-delete-url="/wishlists/{{ row["id"] }}/delete"
         >
-          <span>{{ row["raw_title"] }}</span>
+          {% if row["game_id"] %}
+            <a href="/games/{{ row["game_id"] }}" data-game-detail>{{ row["raw_title"] }}</a>
+          {% else %}
+            <span>{{ row["raw_title"] }}</span>
+          {% endif %}
         </li>
       {% else %}
         <li class="muted">No items matched.</li>

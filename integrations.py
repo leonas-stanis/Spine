@@ -1,0 +1,346 @@
+from __future__ import annotations
+
+import html
+import json
+import os
+import re
+import threading
+import urllib.error
+import urllib.parse
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from difflib import SequenceMatcher
+from typing import Any
+
+from env import load_env
+from game_titles import identity_key
+
+load_env()
+
+SGDB_BASE_URL = "https://www.steamgriddb.com/api/v2"
+STEAM_BASE_URL = "https://store.steampowered.com/api"
+WIKIPEDIA_BASE_URL = "https://en.wikipedia.org"
+USER_AGENT = "GamesProjectAIV/0.1"
+
+_cache: dict[tuple[str, str], dict[str, Any]] = {}
+_cache_lock = threading.Lock()
+
+
+class IntegrationError(RuntimeError):
+    pass
+
+
+def _get_json(
+    url: str,
+    headers: dict[str, str] | None = None,
+    service: str = "The online service",
+    allow_404: bool = False,
+) -> Any:
+    request_headers = {
+        "User-Agent": USER_AGENT,
+        "Accept": "application/json",
+        **(headers or {}),
+    }
+    request = urllib.request.Request(url, headers=request_headers)
+    try:
+        with urllib.request.urlopen(request, timeout=12) as response:
+            return json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404 and allow_404:
+            return None
+        if exc.code in {401, 403}:
+            if service == "SteamGridDB":
+                raise IntegrationError("SteamGridDB rejected the API key.") from exc
+            raise IntegrationError(f"{service} rejected the request.") from exc
+        raise IntegrationError(f"{service} request failed with HTTP {exc.code}.") from exc
+    except urllib.error.URLError as exc:
+        raise IntegrationError(f"Could not reach {service}.") from exc
+    except (ValueError, UnicodeDecodeError) as exc:
+        raise IntegrationError(f"{service} returned an unexpected response.") from exc
+
+
+def _ranked_matches(
+    candidates: list[dict[str, Any]],
+    title: str,
+    *,
+    strip_parens: bool = False,
+) -> list[dict[str, Any]]:
+    key = identity_key(title)
+    if not key:
+        return []
+    scored: list[tuple[float, dict[str, Any]]] = []
+    for candidate in candidates:
+        name = str(candidate.get("name") or "")
+        if strip_parens:
+            name = re.sub(r"\s*\([^)]*\)\s*$", "", name)
+        candidate_key = identity_key(name)
+        if not candidate_key:
+            continue
+        score = (
+            2.0
+            if candidate_key == key
+            else SequenceMatcher(None, key, candidate_key).ratio()
+        )
+        if score >= 0.82:
+            scored.append((score, candidate))
+    scored.sort(key=lambda match: match[0], reverse=True)
+    return [candidate for _score, candidate in scored]
+
+
+def _best_match(
+    candidates: list[dict[str, Any]],
+    title: str,
+    *,
+    strip_parens: bool = False,
+) -> dict[str, Any] | None:
+    matches = _ranked_matches(
+        candidates,
+        title,
+        strip_parens=strip_parens,
+    )
+    return matches[0] if matches else None
+
+
+def _cached(cache_key: tuple[str, str], loader) -> dict[str, Any]:
+    with _cache_lock:
+        cached = _cache.get(cache_key)
+    if cached is not None:
+        return cached
+    result = loader()
+    if result.get("status") == "ok":
+        with _cache_lock:
+            _cache[cache_key] = result
+    return result
+
+
+def _safe(loader) -> dict[str, Any]:
+    try:
+        return loader()
+    except IntegrationError as exc:
+        return {"status": "error", "message": str(exc)}
+    except Exception:  # noqa: BLE001
+        return {"status": "error", "message": "Could not load this information."}
+
+
+def _fetch_grid(title: str, api_key: str) -> dict[str, Any]:
+    search_url = f"{SGDB_BASE_URL}/search/autocomplete/{urllib.parse.quote(title, safe='')}"
+    search = _get_json(
+        search_url,
+        {"Authorization": f"Bearer {api_key}"},
+        service="SteamGridDB",
+    )
+    if not search.get("success"):
+        raise IntegrationError("SteamGridDB search failed.")
+    game = _best_match(search.get("data") or [], title)
+    if game is None:
+        return {
+            "status": "not-found",
+            "message": "No matching game was found on SteamGridDB.",
+        }
+
+    game_id = game["id"]
+    grids_url = (
+        f"{SGDB_BASE_URL}/grids/game/{game_id}"
+        "?types=static&nsfw=false&humor=false"
+    )
+    grids_response = _get_json(
+        grids_url,
+        {"Authorization": f"Bearer {api_key}"},
+        service="SteamGridDB",
+    )
+    if not grids_response.get("success"):
+        raise IntegrationError("SteamGridDB could not load grids.")
+
+    grids = [
+        grid
+        for grid in (grids_response.get("data") or [])
+        if grid.get("url") and int(grid.get("width") or 0) > 0 and int(grid.get("height") or 0) > 0
+    ]
+    if not grids:
+        return {
+            "status": "not-found",
+            "message": "No grids are available for this game.",
+        }
+
+    portraits = [
+        grid
+        for grid in grids
+        if int(grid["height"]) > int(grid["width"])
+        and int(grid["width"]) >= 400
+        and 1.2 <= int(grid["height"]) / int(grid["width"]) <= 1.8
+    ]
+    pool = portraits or grids
+
+    def rank(grid: dict[str, Any]) -> tuple[int, int, int, int]:
+        return (
+            int(grid.get("score") or 0),
+            int(grid.get("upvotes") or 0),
+            -int(grid.get("downvotes") or 0),
+            int(grid.get("width") or 0) * int(grid.get("height") or 0),
+        )
+
+    top = max(pool, key=rank)
+    author = top.get("author")
+    return {
+        "status": "ok",
+        "url": top.get("url"),
+        "thumb": top.get("thumb"),
+        "width": int(top.get("width") or 0),
+        "height": int(top.get("height") or 0),
+        "score": int(top.get("score") or 0),
+        "author": author.get("name") if isinstance(author, dict) else str(author or ""),
+        "game_name": game.get("name") or title,
+        "game_id": game_id,
+    }
+
+
+def fetch_grid(title: str) -> dict[str, Any]:
+    api_key = (os.environ.get("STEAMGRIDDB_API_KEY") or "").strip()
+    if not api_key:
+        return {
+            "status": "missing-key",
+            "message": (
+                "Set the STEAMGRIDDB_API_KEY environment variable and restart "
+                "the app to load SteamGridDB artwork."
+            ),
+        }
+    return _cached(
+        ("grid", title),
+        lambda: _safe(lambda: _fetch_grid(title, api_key)),
+    )
+
+
+def _strip_html(value: str) -> str:
+    text = re.sub(r"<[^>]+>", " ", value or "")
+    return re.sub(r"\s+", " ", html.unescape(text)).strip()
+
+
+def _fetch_description(title: str) -> dict[str, Any]:
+    search_url = (
+        f"{STEAM_BASE_URL}/storesearch/?term={urllib.parse.quote(title, safe='')}"
+        "&l=english&cc=US"
+    )
+    search = _get_json(search_url, service="Steam")
+    item = _best_match(search.get("items") or [], title)
+    if item is None:
+        return {
+            "status": "not-found",
+            "message": "No matching Steam store page was found for this title.",
+        }
+
+    app_id = item["id"]
+    details_url = f"{STEAM_BASE_URL}/appdetails?appids={app_id}&l=english&cc=US"
+    details = _get_json(details_url, service="Steam")
+    entry = details.get(str(app_id)) or {}
+    if not entry.get("success"):
+        raise IntegrationError("Steam could not load the game details.")
+    info = entry.get("data") or {}
+    description = _strip_html(
+        info.get("short_description") or info.get("detailed_description") or ""
+    )
+    if not description:
+        return {
+            "status": "not-found",
+            "message": "This Steam page does not include a description.",
+        }
+    return {
+        "status": "ok",
+        "description": description,
+        "name": info.get("name") or title,
+        "steam_app_id": app_id,
+        "source": "Steam",
+        "url": f"https://store.steampowered.com/app/{app_id}/",
+    }
+
+
+def _wikipedia_summary(article_title: str) -> dict[str, Any] | None:
+    page = urllib.parse.quote(article_title.replace(" ", "_"), safe="")
+    url = f"{WIKIPEDIA_BASE_URL}/api/rest_v1/page/summary/{page}"
+    data = _get_json(url, service="Wikipedia", allow_404=True)
+    if not data:
+        return None
+    if data.get("type") == "disambiguation":
+        return None
+    description = _strip_html(data.get("description") or "")
+    extract = _strip_html(data.get("extract") or "")
+    if not extract or "game" not in description.lower():
+        return None
+    content_urls = data.get("content_urls") or {}
+    desktop = content_urls.get("desktop") or {}
+    return {
+        "status": "ok",
+        "description": extract,
+        "name": data.get("title") or article_title,
+        "source": "Wikipedia",
+        "url": desktop.get("page")
+        or f"{WIKIPEDIA_BASE_URL}/wiki/{page}",
+    }
+
+
+def _fetch_wikipedia_description(title: str) -> dict[str, Any]:
+    direct = _wikipedia_summary(title)
+    if direct is not None:
+        return direct
+
+    search_url = (
+        f"{WIKIPEDIA_BASE_URL}/w/api.php?action=query&list=search"
+        f"&srsearch={urllib.parse.quote(f'{title} video game', safe='')}"
+        "&srnamespace=0&srlimit=8&format=json"
+    )
+    search = _get_json(search_url, service="Wikipedia")
+    candidates = [
+        {"name": result.get("title") or ""}
+        for result in (search.get("query") or {}).get("search") or []
+    ]
+    matches = _ranked_matches(candidates, title, strip_parens=True)
+    if not matches:
+        return {
+            "status": "not-found",
+            "message": "No matching Wikipedia article was found for this title.",
+        }
+
+    for candidate in matches[:5]:
+        summary = _wikipedia_summary(candidate["name"])
+        if summary is not None:
+            return summary
+    return {
+        "status": "not-found",
+        "message": "No matching Wikipedia article was found for this title.",
+    }
+
+
+def _load_description(title: str) -> dict[str, Any]:
+    steam = _safe(lambda: _fetch_description(title))
+    if steam.get("status") == "ok":
+        return steam
+
+    wikipedia = _safe(lambda: _fetch_wikipedia_description(title))
+    if wikipedia.get("status") == "ok":
+        return wikipedia
+
+    if "error" in {steam.get("status"), wikipedia.get("status")}:
+        return {
+            "status": "error",
+            "message": "Could not load a description from Steam or Wikipedia.",
+        }
+    return {
+        "status": "not-found",
+        "message": "No Steam or Wikipedia description was found for this title.",
+    }
+
+
+def fetch_description(title: str) -> dict[str, Any]:
+    return _cached(
+        ("description", title),
+        lambda: _load_description(title),
+    )
+
+
+def get_game_media(title: str) -> dict[str, Any]:
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        grid_future = executor.submit(fetch_grid, title)
+        description_future = executor.submit(fetch_description, title)
+        return {
+            "grid": grid_future.result(),
+            "description": description_future.result(),
+        }
