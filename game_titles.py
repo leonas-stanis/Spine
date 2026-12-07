@@ -43,13 +43,9 @@ EDITION_PHRASES = [
     "enhanced edition",
     "legacy edition",
     "standard edition",
-    "remastered edition",
-    "hd remastered",
-    "hd remaster",
-    "remastered",
-    "remaster",
 ]
 EDITION_RE = re.compile(r"\b(?:" + "|".join(re.escape(p) for p in EDITION_PHRASES) + r")\b", re.I)
+REMASTER_RE = re.compile(r"\b(?:hd\s+)?remaster(?:ed)?(?:\s+edition)?\b", re.I)
 
 TYPO_MAP = {
     "expidition": "expedition",
@@ -146,6 +142,7 @@ def identity_key(title: str) -> str:
     for bad, good in TYPO_MAP.items():
         s = re.sub(rf"\b{re.escape(bad)}\b", good, s)
     s = re.sub(r"\(\s*old\s*\)", " ", s, flags=re.I)
+    s = REMASTER_RE.sub(" remastered ", s)
     s = EDITION_RE.sub(" ", s)
     s = unicodedata.normalize("NFKD", s)
     s = "".join(ch for ch in s if not unicodedata.combining(ch))

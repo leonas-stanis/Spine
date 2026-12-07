@@ -349,10 +349,21 @@
     if (button) {
       button.setAttribute("aria-pressed", selected ? "true" : "false");
     }
+    const checkbox = row.querySelector("[data-row-select]");
+    if (checkbox) checkbox.checked = selected;
   }
 
   function selectedRows() {
     return Array.from(document.querySelectorAll("[data-bulk-id].is-selected"));
+  }
+
+  function syncSelectAll() {
+    const rows = document.querySelectorAll("[data-bulk-id]");
+    const selected = selectedRows().length;
+    document.querySelectorAll("[data-select-all]").forEach((checkbox) => {
+      checkbox.checked = rows.length > 0 && selected === rows.length;
+      checkbox.indeterminate = selected > 0 && selected < rows.length;
+    });
   }
 
   function updateBulkBar() {
@@ -366,6 +377,7 @@
       .forEach((control) => {
         control.disabled = count === 0;
       });
+    syncSelectAll();
   }
 
   function clearSelection() {
@@ -464,7 +476,7 @@
       setSelectMode(!selectMode);
       return;
     }
-    if (!selectMode || !bulkBar) return;
+    if (!bulkBar) return;
     if (event.target.closest("[data-bulk-exit]")) {
       setSelectMode(false);
       return;
@@ -1051,6 +1063,25 @@
     }
   });
 
+  document.addEventListener("change", (event) => {
+    const rowCheckbox = event.target.closest("[data-row-select]");
+    if (rowCheckbox) {
+      const row = rowCheckbox.closest("[data-bulk-id]");
+      if (row) {
+        setRowSelected(row, rowCheckbox.checked);
+        updateBulkBar();
+      }
+      return;
+    }
+    const allCheckbox = event.target.closest("[data-select-all]");
+    if (allCheckbox) {
+      document.querySelectorAll("[data-bulk-id]").forEach((row) => {
+        setRowSelected(row, allCheckbox.checked);
+      });
+      updateBulkBar();
+    }
+  });
+
   document.addEventListener("click", (event) => {
     const addLink = event.target.closest("[data-add-modal]");
     if (!addLink) return;
@@ -1170,7 +1201,7 @@
           resultsContainer.classList.remove("is-search-loading");
           updateCounts(doc);
           initCoverImages(next);
-          if (selectMode) clearSelection();
+          clearSelection();
         })
         .catch((error) => {
           if (error.name === "AbortError") return;

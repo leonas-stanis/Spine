@@ -9,6 +9,9 @@
   </div>
   <div class="head-actions">
     <button class="button secondary" type="button" data-open-list-stats>Statistics</button>
+    {% if view != "capsule" %}
+      <button class="button secondary select-toggle" type="button" data-select-toggle aria-pressed="false">Select</button>
+    {% endif %}
     <a class="button" href="/backlog/add-from-library" data-add-modal>Add from library</a>
     {% include "_view_toggle.html" %}
     {% if view == "capsule" %}{% include "_capsule_text_toggle.html" %}{% include "_capsule_columns.html" %}{% endif %}
@@ -89,6 +92,7 @@
   <table>
     <thead>
       <tr>
+        <th class="select-cell"><input type="checkbox" data-select-all aria-label="Select all games"></th>
         <th><a class="sort-link{% if sort == "game" %} active{% endif %}" href="{{ sort_links["game"] }}">Game{% if sort == "game" %}<span class="sort-arrow">{{ "▲" if dir == "asc" else "▼" }}</span>{% endif %}</a></th>
         <th><a class="sort-link{% if sort == "system" %} active{% endif %}" href="{{ sort_links["system"] }}">System{% if sort == "system" %}<span class="sort-arrow">{{ "▲" if dir == "asc" else "▼" }}</span>{% endif %}</a></th>
         <th><a class="sort-link{% if sort == "play_on" %} active{% endif %}" href="{{ sort_links["play_on"] }}">Play on{% if sort == "play_on" %}<span class="sort-arrow">{{ "▲" if dir == "asc" else "▼" }}</span>{% endif %}</a></th>
@@ -110,6 +114,7 @@
           data-delete-full-url="/games/{{ row["id"] }}/delete"
           data-status-url="/games/{{ row["id"] }}/field"
         >
+          <td class="select-cell"><input type="checkbox" data-row-select aria-label="Select {{ row["canonical_title"] }}"></td>
           <td class="title"><a href="/games/{{ row["id"] }}" data-game-detail>{{ row["canonical_title"] }}</a></td>
           <td class="chip-cell">
             <button
@@ -147,7 +152,7 @@
           <td class="num">{{ row["time_to_beat_minutes"]|hms }}</td>
         </tr>
       {% else %}
-        <tr><td colspan="5" class="empty">No games matched.</td></tr>
+        <tr><td colspan="6" class="empty">No games matched.</td></tr>
       {% endfor %}
     </tbody>
   </table>

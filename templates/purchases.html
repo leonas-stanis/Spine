@@ -9,6 +9,9 @@
   </div>
   <div class="head-actions">
     <button class="button secondary" type="button" data-open-stats>Statistics</button>
+    {% if view != "capsule" %}
+      <button class="button secondary select-toggle" type="button" data-select-toggle aria-pressed="false">Select</button>
+    {% endif %}
     <a class="button" href="/purchases/new" data-add-modal>Add purchase</a>
     {% include "_view_toggle.html" %}
     {% if view == "capsule" %}{% include "_capsule_text_toggle.html" %}{% include "_capsule_columns.html" %}{% endif %}
@@ -81,6 +84,7 @@
   <table>
     <thead>
       <tr>
+        <th class="select-cell"><input type="checkbox" data-select-all aria-label="Select all purchases"></th>
         <th><a class="sort-link{% if sort == "title" %} active{% endif %}" href="{{ sort_links["title"] }}">Title{% if sort == "title" %}<span class="sort-arrow">{{ "▲" if dir == "asc" else "▼" }}</span>{% endif %}</a></th>
         <th class="num"><a class="sort-link{% if sort == "price" %} active{% endif %}" href="{{ sort_links["price"] }}">Price{% if sort == "price" %}<span class="sort-arrow">{{ "▲" if dir == "asc" else "▼" }}</span>{% endif %}</a></th>
         <th><a class="sort-link{% if sort == "store" %} active{% endif %}" href="{{ sort_links["store"] }}">Store{% if sort == "store" %}<span class="sort-arrow">{{ "▲" if dir == "asc" else "▼" }}</span>{% endif %}</a></th>
@@ -90,7 +94,7 @@
     <tbody>
       {% for group in purchase_groups %}
         <tr class="purchase-group">
-          <td colspan="4">
+          <td colspan="5">
             <div class="purchase-group-inner">
               <span class="purchase-group-date">
                 {% if group.date %}{{ group.date|date }}{% else %}Unknown date{% endif %}
@@ -113,6 +117,7 @@
             data-edit-url="/purchases/{{ row["id"] }}/edit"
             data-delete-url="/purchases/{{ row["id"] }}/delete"
           >
+            <td class="select-cell"><input type="checkbox" data-row-select aria-label="Select {{ row["raw_title"] }}"></td>
             <td class="title"><a href="/games/{{ row["game_id"] }}" data-game-detail>{{ row["raw_title"] }}</a></td>
             <td class="num">{{ row["price"]|money }}</td>
             <td class="chip-cell">
@@ -130,7 +135,7 @@
           </tr>
         {% endfor %}
       {% else %}
-        <tr><td colspan="4" class="empty">No purchases matched.</td></tr>
+        <tr><td colspan="5" class="empty">No purchases matched.</td></tr>
       {% endfor %}
     </tbody>
   </table>

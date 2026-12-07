@@ -14,6 +14,7 @@
       </form>
     {% endif %}
     <a class="button" href="/cart/new" data-add-modal>Add item</a>
+    <button class="button secondary select-toggle" type="button" data-select-toggle aria-pressed="false">Select</button>
   </div>
 </div>
 
@@ -25,6 +26,7 @@
     <table>
       <thead>
         <tr>
+          <th class="select-cell"><input type="checkbox" data-select-all aria-label="Select all cart items"></th>
           <th>Title</th>
           <th class="num">Price</th>
           <th>Platform</th>
@@ -40,6 +42,7 @@
             data-edit-url="/cart/{{ row["id"] }}/edit"
             data-delete-url="/cart/{{ row["id"] }}/delete"
           >
+            <td class="select-cell"><input type="checkbox" data-row-select aria-label="Select {{ row["title"] }}"></td>
             <td class="title">{{ row["title"] }}</td>
             <td class="num">{{ row["price"]|money }}</td>
             <td class="chip-cell">

@@ -9,6 +9,9 @@
   </div>
   <div class="head-actions">
     <a class="button" href="/libraries/add-title" data-add-modal>Add title</a>
+    {% if view != "capsule" %}
+      <button class="button secondary select-toggle" type="button" data-select-toggle aria-pressed="false">Select</button>
+    {% endif %}
     {% include "_view_toggle.html" %}
     {% if view == "capsule" %}{% include "_capsule_text_toggle.html" %}{% include "_capsule_columns.html" %}{% endif %}
     <div class="filters">
@@ -89,6 +92,7 @@
     <table>
       <thead>
         <tr>
+          <th class="select-cell"><input type="checkbox" data-select-all aria-label="Select all entries"></th>
           <th><a class="sort-link{% if sort == "game" %} active{% endif %}" href="{{ sort_links["game"] }}">Game{% if sort == "game" %}<span class="sort-arrow">{{ "▲" if dir == "asc" else "▼" }}</span>{% endif %}</a></th>
           <th><a class="sort-link{% if sort == "collection" %} active{% endif %}" href="{{ sort_links["collection"] }}">Collection{% if sort == "collection" %}<span class="sort-arrow">{{ "▲" if dir == "asc" else "▼" }}</span>{% endif %}</a></th>
           <th><a class="sort-link{% if sort == "system" %} active{% endif %}" href="{{ sort_links["system"] }}">System{% if sort == "system" %}<span class="sort-arrow">{{ "▲" if dir == "asc" else "▼" }}</span>{% endif %}</a></th>
@@ -105,6 +109,7 @@
             data-edit-url="/libraries/{{ row["id"] }}/edit"
             data-delete-url="/libraries/{{ row["id"] }}/delete"
           >
+            <td class="select-cell"><input type="checkbox" data-row-select aria-label="Select {{ row["canonical_title"] }}"></td>
             <td class="title"><a href="/games/{{ row["game_id"] }}" data-game-detail>{{ row["canonical_title"] }}</a></td>
             <td class="chip-cell">
               <button
@@ -130,7 +135,7 @@
             </td>
           </tr>
         {% else %}
-          <tr><td colspan="3" class="empty">No games matched.</td></tr>
+          <tr><td colspan="4" class="empty">No games matched.</td></tr>
         {% endfor %}
       </tbody>
     </table>
