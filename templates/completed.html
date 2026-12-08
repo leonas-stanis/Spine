@@ -78,11 +78,11 @@
     <thead>
       <tr>
         <th class="select-cell"><input type="checkbox" data-select-all aria-label="Select all games"></th>
-        <th><a class="sort-link{% if sort == "game" %} active{% endif %}" href="{{ sort_links["game"] }}">Game{% if sort == "game" %}<span class="sort-arrow">{{ "▲" if dir == "asc" else "▼" }}</span>{% endif %}</a></th>
-        <th><a class="sort-link{% if sort == "system" %} active{% endif %}" href="{{ sort_links["system"] }}">System{% if sort == "system" %}<span class="sort-arrow">{{ "▲" if dir == "asc" else "▼" }}</span>{% endif %}</a></th>
-        <th><a class="sort-link{% if sort == "play_on" %} active{% endif %}" href="{{ sort_links["play_on"] }}">Play on{% if sort == "play_on" %}<span class="sort-arrow">{{ "▲" if dir == "asc" else "▼" }}</span>{% endif %}</a></th>
-        <th><a class="sort-link{% if sort == "status" %} active{% endif %}" href="{{ sort_links["status"] }}">Status{% if sort == "status" %}<span class="sort-arrow">{{ "▲" if dir == "asc" else "▼" }}</span>{% endif %}</a></th>
-        <th class="num"><a class="sort-link{% if sort == "time" %} active{% endif %}" href="{{ sort_links["time"] }}">Time to beat{% if sort == "time" %}<span class="sort-arrow">{{ "▲" if dir == "asc" else "▼" }}</span>{% endif %}</a></th>
+        <th><a class="sort-link{% if sort == "game" %} active{% endif %}" href="{{ sort_links["game"] }}">Game{% if sort == "game" %}<span class="sort-arrow">{% if dir == "asc" %}&uarr;{% else %}&darr;{% endif %}</span>{% endif %}</a></th>
+        <th><a class="sort-link{% if sort == "system" %} active{% endif %}" href="{{ sort_links["system"] }}">System{% if sort == "system" %}<span class="sort-arrow">{% if dir == "asc" %}&uarr;{% else %}&darr;{% endif %}</span>{% endif %}</a></th>
+        <th><a class="sort-link{% if sort == "play_on" %} active{% endif %}" href="{{ sort_links["play_on"] }}">Play on{% if sort == "play_on" %}<span class="sort-arrow">{% if dir == "asc" %}&uarr;{% else %}&darr;{% endif %}</span>{% endif %}</a></th>
+        <th><a class="sort-link{% if sort == "status" %} active{% endif %}" href="{{ sort_links["status"] }}">Status{% if sort == "status" %}<span class="sort-arrow">{% if dir == "asc" %}&uarr;{% else %}&darr;{% endif %}</span>{% endif %}</a></th>
+        <th class="num"><a class="sort-link{% if sort == "time" %} active{% endif %}" href="{{ sort_links["time"] }}">Time to beat{% if sort == "time" %}<span class="sort-arrow">{% if dir == "asc" %}&uarr;{% else %}&darr;{% endif %}</span>{% endif %}</a></th>
       </tr>
     </thead>
     <tbody>

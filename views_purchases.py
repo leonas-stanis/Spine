@@ -86,7 +86,8 @@ def purchases(request: Request):
             p.purchase_date_confidence,
             s.name AS store_name,
             g.id AS game_id,
-            g.canonical_title
+            g.canonical_title,
+            g.time_to_beat_minutes
         FROM purchases p
         JOIN games g ON g.id = p.game_id
         LEFT JOIN stores s ON s.id = p.store_id

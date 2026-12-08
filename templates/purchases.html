@@ -26,7 +26,7 @@
 
 <div data-results>
 {% if view == "capsule" %}
-  {% set sort_labels = [("title", "Title"), ("price", "Price"), ("store", "Store"), ("purchased", "Purchased")] %}
+  {% set sort_labels = [("title", "Title"), ("price", "Price"), ("store", "Store"), ("purchased", "Purchased"), ("time", "Time")] %}
   {% include "_capsule_sortbar.html" %}
   {% if purchase_groups %}
     {% for group in purchase_groups %}
@@ -67,6 +67,7 @@
                   <div class="capsule-meta">
                     <span class="capsule-pill capsule-price">{{ row["price"]|money }}</span>
                     <span class="capsule-pill">{{ row["store_name"] or row["store_raw"] or "—" }}</span>
+                    {% if row["time_to_beat_minutes"] is not none %}<span class="capsule-pill">{{ row["time_to_beat_minutes"]|hms }}</span>{% endif %}
                     <span class="capsule-pill">{{ row["purchased_on"]|date }}</span>
                   </div>
                 </div>
@@ -85,16 +86,17 @@
     <thead>
       <tr>
         <th class="select-cell"><input type="checkbox" data-select-all aria-label="Select all purchases"></th>
-        <th><a class="sort-link{% if sort == "title" %} active{% endif %}" href="{{ sort_links["title"] }}">Title{% if sort == "title" %}<span class="sort-arrow">{{ "▲" if dir == "asc" else "▼" }}</span>{% endif %}</a></th>
-        <th class="num"><a class="sort-link{% if sort == "price" %} active{% endif %}" href="{{ sort_links["price"] }}">Price{% if sort == "price" %}<span class="sort-arrow">{{ "▲" if dir == "asc" else "▼" }}</span>{% endif %}</a></th>
-        <th><a class="sort-link{% if sort == "store" %} active{% endif %}" href="{{ sort_links["store"] }}">Store{% if sort == "store" %}<span class="sort-arrow">{{ "▲" if dir == "asc" else "▼" }}</span>{% endif %}</a></th>
-        <th class="num"><a class="sort-link{% if sort == "purchased" %} active{% endif %}" href="{{ sort_links["purchased"] }}">Purchased{% if sort == "purchased" %}<span class="sort-arrow">{{ "▲" if dir == "asc" else "▼" }}</span>{% endif %}</a></th>
+        <th><a class="sort-link{% if sort == "title" %} active{% endif %}" href="{{ sort_links["title"] }}">Title{% if sort == "title" %}<span class="sort-arrow">{% if dir == "asc" %}&uarr;{% else %}&darr;{% endif %}</span>{% endif %}</a></th>
+        <th class="num"><a class="sort-link{% if sort == "price" %} active{% endif %}" href="{{ sort_links["price"] }}">Price{% if sort == "price" %}<span class="sort-arrow">{% if dir == "asc" %}&uarr;{% else %}&darr;{% endif %}</span>{% endif %}</a></th>
+        <th><a class="sort-link{% if sort == "store" %} active{% endif %}" href="{{ sort_links["store"] }}">Store{% if sort == "store" %}<span class="sort-arrow">{% if dir == "asc" %}&uarr;{% else %}&darr;{% endif %}</span>{% endif %}</a></th>
+        <th class="num"><a class="sort-link{% if sort == "purchased" %} active{% endif %}" href="{{ sort_links["purchased"] }}">Purchased{% if sort == "purchased" %}<span class="sort-arrow">{% if dir == "asc" %}&uarr;{% else %}&darr;{% endif %}</span>{% endif %}</a></th>
+        <th class="num"><a class="sort-link{% if sort == "time" %} active{% endif %}" href="{{ sort_links["time"] }}">Time{% if sort == "time" %}<span class="sort-arrow">{% if dir == "asc" %}&uarr;{% else %}&darr;{% endif %}</span>{% endif %}</a></th>
       </tr>
     </thead>
     <tbody>
       {% for group in purchase_groups %}
         <tr class="purchase-group">
-          <td colspan="5">
+          <td colspan="6">
             <div class="purchase-group-inner">
               <span class="purchase-group-date">
                 {% if group.date %}{{ group.date|date }}{% else %}Unknown date{% endif %}
@@ -132,10 +134,11 @@
               >{{ row["store_name"] or "—" }}</button>
             </td>
             <td class="num">{{ row["purchased_on"]|date }}</td>
+            <td class="num">{% if row["time_to_beat_minutes"] is not none %}{{ row["time_to_beat_minutes"]|hms }}{% else %}&mdash;{% endif %}</td>
           </tr>
         {% endfor %}
       {% else %}
-        <tr><td colspan="5" class="empty">No purchases matched.</td></tr>
+        <tr><td colspan="6" class="empty">No purchases matched.</td></tr>
       {% endfor %}
     </tbody>
   </table>

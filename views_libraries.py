@@ -78,6 +78,8 @@ def libraries(request: Request):
             li.id,
             g.id AS game_id,
             g.canonical_title,
+            g.status,
+            g.time_to_beat_minutes,
             lc.name AS collection,
             COALESCE(gc.thumb, gc.url) AS cover_url,
             {PLATFORMS_SUBQUERY} AS platforms

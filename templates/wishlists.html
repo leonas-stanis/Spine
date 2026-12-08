@@ -53,6 +53,8 @@
 {% endif %}
 
 <div data-results>
+{% set sort_labels = [("title", "Title"), ("platform", "Platform"), ("status", "Status"), ("price", "Price"), ("time", "Time"), ("added", "Added")] %}
+{% include "_capsule_sortbar.html" %}
 {% for group in wishlist_groups %}
   <section class="capsule-group">
     <div class="capsule-group-head">
@@ -90,6 +92,12 @@
               <span class="capsule-title">{{ row["raw_title"] }}</span>
               <div class="capsule-meta">
                 <span class="capsule-pill">{{ group.platform }}</span>
+                {% if row["status"] %}
+                  <span class="badge status-{{ row["status"] }}">{{ row["status"]|status_label }}</span>
+                {% endif %}
+                {% if row["time_to_beat_minutes"] is not none %}
+                  <span class="capsule-pill">{{ row["time_to_beat_minutes"]|hms }}</span>
+                {% endif %}
                 {% if row["price"] %}
                   <a
                     class="capsule-pill capsule-price{% if row["price"]["is_keyshop"] %} is-keyshop{% elif row["price"]["is_steam"] %} is-steam{% endif %}"

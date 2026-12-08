@@ -73,12 +73,28 @@ LIBRARY_SORTS = {
     "game": "g.sort_title",
     "collection": "lc.name COLLATE NOCASE",
     "system": f"{PLATFORMS_SUBQUERY} COLLATE NOCASE",
+    "status": "g.status COLLATE NOCASE",
+    "time": "g.time_to_beat_minutes",
 }
 PURCHASE_SORTS = {
     "title": "p.raw_title COLLATE NOCASE",
     "price": "p.price",
     "store": "s.name COLLATE NOCASE",
     "purchased": "p.purchased_on",
+    "time": "g.time_to_beat_minutes",
+}
+CART_SORTS = {
+    "title": "ci.title COLLATE NOCASE",
+    "price": "ci.price",
+    "platform": "ci.platform_label COLLATE NOCASE",
+}
+WISHLIST_SORTS = {
+    "title": "w.raw_title COLLATE NOCASE",
+    "platform": "w.platform_label COLLATE NOCASE",
+    "status": "g.status COLLATE NOCASE",
+    "price": "price",
+    "time": "g.time_to_beat_minutes",
+    "added": "w.source_row",
 }
 
 

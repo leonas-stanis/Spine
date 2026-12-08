@@ -7,7 +7,7 @@ from starlette.exceptions import HTTPException
 from starlette.requests import Request
 from starlette.responses import JSONResponse, RedirectResponse
 
-from config import PLATFORM_OPTIONS, templates
+from config import PLATFORM_OPTIONS, WISHLIST_SORTS, templates
 from database import (
     cleanup_game_if_orphan,
     db,
@@ -34,7 +34,13 @@ from integrations import (
     fetch_steam_wishlist,
 )
 from validation import FormError
-from web import read_form, render_form, safe_return_to
+from web import (
+    build_sort_links,
+    parse_sort,
+    read_form,
+    render_form,
+    safe_return_to,
+)
 
 
 _GGDEALS_SYMBOLS = {
@@ -172,6 +178,14 @@ def _short_timestamp(value: str | None) -> str:
 
 def wishlists(request: Request):
     q = request.query_params.get("q", "").strip()
+    sort, direction = parse_sort(request, WISHLIST_SORTS, "platform", "asc")
+    sort_links = build_sort_links(
+        "/wishlists",
+        {"q": q},
+        WISHLIST_SORTS,
+        sort,
+        direction,
+    )
 
     params: list[str] = []
     search_sql = ""
@@ -187,7 +201,11 @@ def wishlists(request: Request):
             w.raw_title,
             w.platform_label,
             w.steam_app_id,
+            w.source_row,
             g.canonical_title,
+            g.sort_title,
+            g.status,
+            g.time_to_beat_minutes,
             COALESCE(wc.url, gc.thumb, gc.url) AS cover_url,
             wp.steam_price,
             wp.steam_currency,
@@ -219,6 +237,30 @@ def wishlists(request: Request):
         if row["price"] and raw["price_fetched_at"]:
             price_updated = max(price_updated, raw["price_fetched_at"])
         rows.append(row)
+
+    def sort_value(row):
+        if sort == "price":
+            return row["price"]["value"] if row["price"] else None
+        if sort == "time":
+            return row["time_to_beat_minutes"]
+        if sort == "status":
+            return row["status"] or None
+        if sort == "added":
+            return row["source_row"]
+        if sort == "platform":
+            return (row["platform_label"] or "").casefold()
+        return (row["sort_title"] or row["raw_title"] or "").casefold()
+
+    def title_value(row):
+        return (row["sort_title"] or row["raw_title"] or "").casefold()
+
+    populated = [row for row in rows if sort_value(row) is not None]
+    empty = [row for row in rows if sort_value(row) is None]
+    populated.sort(
+        key=lambda row: (sort_value(row), title_value(row)),
+        reverse=direction == "desc",
+    )
+    rows = populated + empty
 
     grouped: dict[str, list] = {}
     for row in rows:
@@ -262,6 +304,9 @@ def wishlists(request: Request):
             "price_updated": _short_timestamp(price_updated),
             "price_notice": (request.query_params.get("price_notice") or "").strip(),
             "price_error": (request.query_params.get("price_error") or "").strip(),
+            "sort": sort,
+            "dir": direction,
+            "sort_links": sort_links,
         },
     )
 

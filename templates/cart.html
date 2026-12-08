@@ -22,14 +22,16 @@
 {% include "_bulk_bar.html" %}
 
 {% if rows %}
+  {% set sort_labels = [("title", "Title"), ("price", "Price"), ("platform", "Platform")] %}
+  {% include "_capsule_sortbar.html" %}
   <div class="table-wrap">
     <table>
       <thead>
         <tr>
           <th class="select-cell"><input type="checkbox" data-select-all aria-label="Select all cart items"></th>
-          <th>Title</th>
-          <th class="num">Price</th>
-          <th>Platform</th>
+          <th><a class="sort-link{% if sort == "title" %} active{% endif %}" href="{{ sort_links["title"] }}">Title{% if sort == "title" %}<span class="sort-arrow">{% if dir == "asc" %}&uarr;{% else %}&darr;{% endif %}</span>{% endif %}</a></th>
+          <th class="num"><a class="sort-link{% if sort == "price" %} active{% endif %}" href="{{ sort_links["price"] }}">Price{% if sort == "price" %}<span class="sort-arrow">{% if dir == "asc" %}&uarr;{% else %}&darr;{% endif %}</span>{% endif %}</a></th>
+          <th><a class="sort-link{% if sort == "platform" %} active{% endif %}" href="{{ sort_links["platform"] }}">Platform{% if sort == "platform" %}<span class="sort-arrow">{% if dir == "asc" %}&uarr;{% else %}&darr;{% endif %}</span>{% endif %}</a></th>
         </tr>
       </thead>
       <tbody>

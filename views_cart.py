@@ -6,7 +6,7 @@ from starlette.exceptions import HTTPException
 from starlette.requests import Request
 from starlette.responses import RedirectResponse
 
-from config import templates
+from config import CART_SORTS, templates
 from database import (
     add_game_platform,
     db,
@@ -22,12 +22,26 @@ from database import (
 from forms import cart_form_context
 from game_titles import canonical_store, clean_title
 from validation import FormError
-from web import chip_json, is_ajax, read_form, render_form, safe_return_to
+from web import (
+    build_order_by,
+    build_sort_links,
+    chip_json,
+    is_ajax,
+    parse_sort,
+    read_form,
+    render_form,
+    safe_return_to,
+)
 
 
 def cart(request: Request):
+    sort, direction = parse_sort(request, CART_SORTS, "title", "asc")
+    order_by = build_order_by(CART_SORTS[sort], direction, "ci.id")
+    sort_links = build_sort_links("/cart", {}, CART_SORTS, sort, direction)
     with db() as connection:
-        rows = connection.execute("SELECT * FROM cart_items ORDER BY id").fetchall()
+        rows = connection.execute(
+            f"SELECT * FROM cart_items ci {order_by}"
+        ).fetchall()
         chip_options = {"stores": store_names(connection)}
         budget = get_cart_budget(connection)
 
@@ -56,6 +70,9 @@ def cart(request: Request):
             "total": total,
             "difference": difference,
             "store_totals": store_totals,
+            "sort": sort,
+            "dir": direction,
+            "sort_links": sort_links,
         },
     )
 
