@@ -78,6 +78,9 @@ USER_AGENT = "Spine/0.1"
 
 _cache: dict[tuple[str, str], dict[str, Any]] = {}
 _cache_lock = threading.Lock()
+_ttl_cache: dict[tuple[Any, ...], tuple[float, dict[str, Any]]] = {}
+_steam_id_cache: dict[str, str] = {}
+_steam_cooldown_until = 0.0
 _igdb_token_lock = threading.Lock()
 _igdb_rate_lock = threading.Lock()
 _igdb_token = ""
@@ -98,6 +101,13 @@ def _get_json(
     method: str = "GET",
     data: bytes | None = None,
 ) -> Any:
+    global _steam_cooldown_until
+    if service == "Steam":
+        remaining = _steam_cooldown_until - time.monotonic()
+        if remaining > 0:
+            raise IntegrationError(
+                f"Steam is rate limiting requests. Try again in {int(remaining) + 1} seconds."
+            )
     request_headers = {
         "User-Agent": USER_AGENT,
         "Accept": "application/json",
@@ -115,6 +125,26 @@ def _get_json(
     except urllib.error.HTTPError as exc:
         if exc.code == 404 and allow_404:
             return None
+        if exc.code == 429:
+            retry_after = ""
+            if exc.headers is not None:
+                retry_after = str(exc.headers.get("Retry-After") or "").strip()
+            wait_seconds = 60
+            if retry_after.isdigit():
+                wait_seconds = max(1, int(retry_after))
+            if service == "Steam":
+                _steam_cooldown_until = time.monotonic() + wait_seconds
+            if retry_after.isdigit():
+                message = (
+                    f"{service} is rate limiting requests. "
+                    f"Try again in {retry_after} seconds."
+                )
+            else:
+                message = (
+                    f"{service} is rate limiting requests. "
+                    "Wait a minute and try again."
+                )
+            raise IntegrationError(message) from exc
         if exc.code in {401, 403}:
             if service == "SteamGridDB":
                 raise IntegrationError("SteamGridDB rejected the API key.") from exc
@@ -177,6 +207,22 @@ def _cached(cache_key: tuple[str, str], loader) -> dict[str, Any]:
     if result.get("status") == "ok":
         with _cache_lock:
             _cache[cache_key] = result
+    return result
+
+
+def _cached_ttl(
+    cache_key: tuple[Any, ...], ttl: float, loader
+) -> dict[str, Any]:
+    now = time.monotonic()
+    with _cache_lock:
+        cached = _ttl_cache.get(cache_key)
+    if cached and now - cached[0] < ttl:
+        return cached[1]
+    result = loader()
+    with _cache_lock:
+        if len(_ttl_cache) >= 512:
+            _ttl_cache.clear()
+        _ttl_cache[cache_key] = (now, result)
     return result
 
 
@@ -512,6 +558,13 @@ def fetch_steam_capsule(title: str) -> dict[str, Any]:
 
 
 def _get_text(url: str, service: str = "Steam") -> str:
+    global _steam_cooldown_until
+    if service == "Steam":
+        remaining = _steam_cooldown_until - time.monotonic()
+        if remaining > 0:
+            raise IntegrationError(
+                f"Steam is rate limiting requests. Try again in {int(remaining) + 1} seconds."
+            )
     request = urllib.request.Request(
         url,
         headers={"User-Agent": USER_AGENT, "Accept": "text/xml,text/html"},
@@ -520,6 +573,18 @@ def _get_text(url: str, service: str = "Steam") -> str:
         with urllib.request.urlopen(request, timeout=15) as response:
             return response.read().decode("utf-8", "replace")
     except urllib.error.HTTPError as exc:
+        if exc.code == 429:
+            retry_after = ""
+            if exc.headers is not None:
+                retry_after = str(exc.headers.get("Retry-After") or "").strip()
+            wait_seconds = 60
+            if retry_after.isdigit():
+                wait_seconds = max(1, int(retry_after))
+            if service == "Steam":
+                _steam_cooldown_until = time.monotonic() + wait_seconds
+            raise IntegrationError(
+                f"{service} is rate limiting requests. Wait a minute and try again."
+            ) from exc
         raise IntegrationError(f"{service} request failed with HTTP {exc.code}.") from exc
     except urllib.error.URLError as exc:
         raise IntegrationError(f"Could not reach {service}.") from exc
@@ -533,67 +598,85 @@ def _steam_id64(value: str) -> str:
         raise IntegrationError(
             "STEAM_ID must be a 17-digit SteamID64 or a custom profile name."
         )
+    cache_key = steam_id.lower()
+    with _cache_lock:
+        cached = _steam_id_cache.get(cache_key)
+    if cached:
+        return cached
     page = _get_text(f"{STEAM_PROFILE_URL}/{urllib.parse.quote(steam_id, safe='')}/?xml=1")
     match = re.search(r"<steamID64>(\d+)</steamID64>", page)
     if not match:
         raise IntegrationError("Steam could not resolve that profile name.")
-    return match.group(1)
+    resolved = match.group(1)
+    with _cache_lock:
+        _steam_id_cache[cache_key] = resolved
+    return resolved
 
 
 def fetch_steam_wishlist(steam_id: str) -> dict[str, Any]:
     resolved_id = _steam_id64(steam_id)
-    payload = _get_json(
-        f"{STEAM_WISHLIST_URL}?steamid={urllib.parse.quote(resolved_id, safe='')}",
-        service="Steam",
-    )
-    raw_items = (payload.get("response") or {}).get("items") or []
-    items: list[dict[str, int]] = []
-    for item in raw_items:
-        try:
-            appid = int(item.get("appid"))
-        except (TypeError, ValueError):
-            continue
-        items.append(
-            {
-                "appid": appid,
-                "priority": int(item.get("priority") or 0),
-                "date_added": int(item.get("date_added") or 0),
-            }
-        )
-    return {"status": "ok", "steam_id": resolved_id, "items": items}
 
-
-def fetch_steam_store_items(appids: list[int]) -> dict[str, Any]:
-    unique = sorted({int(appid) for appid in appids})
-    items: dict[int, dict[str, str]] = {}
-    for start in range(0, len(unique), 100):
-        chunk = unique[start : start + 100]
-        input_json = {
-            "ids": [{"appid": appid} for appid in chunk],
-            "context": {
-                "language": "english",
-                "country_code": "US",
-                "steam_realm": 1,
-            },
-            "data_request": {},
-        }
-        url = (
-            f"{STEAM_STORE_ITEMS_URL}?input_json="
-            f"{urllib.parse.quote(json.dumps(input_json), safe='')}"
+    def load() -> dict[str, Any]:
+        payload = _get_json(
+            f"{STEAM_WISHLIST_URL}?steamid={urllib.parse.quote(resolved_id, safe='')}",
+            service="Steam",
         )
-        payload = _get_json(url, service="Steam")
-        for item in (payload.get("response") or {}).get("store_items") or []:
+        raw_items = (payload.get("response") or {}).get("items") or []
+        items: list[dict[str, int]] = []
+        for item in raw_items:
             try:
                 appid = int(item.get("appid"))
             except (TypeError, ValueError):
                 continue
-            name = str(item.get("name") or "").strip()
-            if appid and name:
-                items[appid] = {
-                    "name": name,
-                    "type": str(item.get("type") or "game"),
+            items.append(
+                {
+                    "appid": appid,
+                    "priority": int(item.get("priority") or 0),
+                    "date_added": int(item.get("date_added") or 0),
                 }
-    return {"status": "ok", "items": items}
+            )
+        return {"status": "ok", "steam_id": resolved_id, "items": items}
+
+    return _cached_ttl(("steam-wishlist", resolved_id), 300, load)
+
+
+def fetch_steam_store_items(appids: list[int]) -> dict[str, Any]:
+    unique = sorted({int(appid) for appid in appids})
+    if not unique:
+        return {"status": "ok", "items": {}}
+
+    def load() -> dict[str, Any]:
+        items: dict[int, dict[str, str]] = {}
+        for start in range(0, len(unique), 100):
+            chunk = unique[start : start + 100]
+            input_json = {
+                "ids": [{"appid": appid} for appid in chunk],
+                "context": {
+                    "language": "english",
+                    "country_code": "US",
+                    "steam_realm": 1,
+                },
+                "data_request": {},
+            }
+            url = (
+                f"{STEAM_STORE_ITEMS_URL}?input_json="
+                f"{urllib.parse.quote(json.dumps(input_json), safe='')}"
+            )
+            payload = _get_json(url, service="Steam")
+            for item in (payload.get("response") or {}).get("store_items") or []:
+                try:
+                    appid = int(item.get("appid"))
+                except (TypeError, ValueError):
+                    continue
+                name = str(item.get("name") or "").strip()
+                if appid and name:
+                    items[appid] = {
+                        "name": name,
+                        "type": str(item.get("type") or "game"),
+                    }
+        return {"status": "ok", "items": items}
+
+    return _cached_ttl(("steam-store-items", tuple(unique)), 21600, load)
 
 
 def fetch_steam_prices(
@@ -614,50 +697,55 @@ def fetch_steam_prices(
         normalized = "eu"
     country, currency = STEAM_REGION_CONTEXT[normalized]
 
-    items: dict[int, dict[str, Any]] = {}
-    for start in range(0, len(unique), 100):
-        chunk = unique[start : start + 100]
-        input_json = {
-            "ids": [{"appid": app_id} for app_id in chunk],
-            "context": {
-                "language": "english",
-                "country_code": country,
-                "steam_realm": 1,
-            },
-            "data_request": {"include_all_purchase_options": True},
-        }
-        url = (
-            f"{STEAM_STORE_ITEMS_URL}?input_json="
-            f"{urllib.parse.quote(json.dumps(input_json), safe='')}"
-        )
-        payload = _get_json(url, service="Steam")
-        for item in (payload.get("response") or {}).get("store_items") or []:
-            try:
-                app_id = int(item.get("appid"))
-            except (TypeError, ValueError):
-                continue
-            option = item.get("best_purchase_option") or {}
-            raw_cents = option.get("final_price_in_cents")
-            price = None
-            if raw_cents not in (None, ""):
-                try:
-                    price = int(raw_cents) / 100
-                except (TypeError, ValueError):
-                    price = None
-            items[app_id] = {
-                "name": str(item.get("name") or "").strip(),
-                "price": price,
-                "currency": currency,
+    def load() -> dict[str, Any]:
+        items: dict[int, dict[str, Any]] = {}
+        for start in range(0, len(unique), 100):
+            chunk = unique[start : start + 100]
+            input_json = {
+                "ids": [{"appid": app_id} for app_id in chunk],
+                "context": {
+                    "language": "english",
+                    "country_code": country,
+                    "steam_realm": 1,
+                },
+                "data_request": {"include_all_purchase_options": True},
             }
+            url = (
+                f"{STEAM_STORE_ITEMS_URL}?input_json="
+                f"{urllib.parse.quote(json.dumps(input_json), safe='')}"
+            )
+            payload = _get_json(url, service="Steam")
+            for item in (payload.get("response") or {}).get("store_items") or []:
+                try:
+                    app_id = int(item.get("appid"))
+                except (TypeError, ValueError):
+                    continue
+                option = item.get("best_purchase_option") or {}
+                raw_cents = option.get("final_price_in_cents")
+                price = None
+                if raw_cents not in (None, ""):
+                    try:
+                        price = int(raw_cents) / 100
+                    except (TypeError, ValueError):
+                        price = None
+                items[app_id] = {
+                    "name": str(item.get("name") or "").strip(),
+                    "price": price,
+                    "currency": currency,
+                }
 
-    missing = sorted(set(unique) - set(items))
-    return {
-        "status": "ok",
-        "items": items,
-        "missing": missing,
-        "region": normalized,
-        "currency": currency,
-    }
+        missing = sorted(set(unique) - set(items))
+        return {
+            "status": "ok",
+            "items": items,
+            "missing": missing,
+            "region": normalized,
+            "currency": currency,
+        }
+
+    return _cached_ttl(
+        ("steam-prices", normalized, tuple(unique)), 60, load
+    )
 
 
 def _fetch_steam_capsule_by_appid(app_id: int) -> dict[str, Any]:

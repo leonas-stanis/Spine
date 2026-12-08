@@ -123,6 +123,7 @@ def _wishlist_price_summary(row) -> dict | None:
     display = "Free" if best == 0 else _format_price(best, currency)
     return {
         "display": display,
+        "value": float(best),
         "is_keyshop": kind == "keyshop",
         "is_steam": kind == "steam",
         "source": kind,
@@ -1004,19 +1005,42 @@ async def wishlists_delete(request: Request):
 
 async def wishlists_move_to_cart(request: Request):
     item_id = request.path_params["item_id"]
-    data = await read_form(request)
     with db(write=True) as connection:
         item = connection.execute(
-            "SELECT id, game_id, raw_title FROM wishlist_items WHERE id = ?",
+            """
+            SELECT
+                w.id,
+                w.game_id,
+                w.raw_title,
+                w.platform_label,
+                w.steam_app_id,
+                wp.steam_price,
+                wp.steam_currency,
+                wp.current_retail,
+                wp.current_keyshops,
+                wp.historical_retail,
+                wp.historical_keyshops,
+                wp.currency,
+                wp.url AS price_url,
+                wp.fetched_at AS price_fetched_at
+            FROM wishlist_items w
+            LEFT JOIN wishlist_prices wp ON wp.steam_app_id = w.steam_app_id
+            WHERE w.id = ?
+            """,
             (item_id,),
         ).fetchone()
         if not item:
             raise HTTPException(status_code=404)
+        summary = _wishlist_price_summary(item)
+        price = summary["value"] if summary else None
         connection.execute(
-            "INSERT INTO cart_items (title) VALUES (?)",
-            (item["raw_title"],),
+            """
+            INSERT INTO cart_items (title, price, platform_label)
+            VALUES (?, ?, ?)
+            """,
+            (item["raw_title"], price, item["platform_label"]),
         )
         connection.execute("DELETE FROM wishlist_items WHERE id = ?", (item_id,))
         if item["game_id"]:
             cleanup_game_if_orphan(connection, int(item["game_id"]))
-    return RedirectResponse(safe_return_to(data.get("return_to"), "/wishlists"), status_code=303)
+    return RedirectResponse("/cart", status_code=303)
