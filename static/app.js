@@ -1089,6 +1089,13 @@
     openModal(addLink.getAttribute("href"));
   });
 
+  document.addEventListener("click", (event) => {
+    const editLink = event.target.closest("[data-edit-modal]");
+    if (!editLink) return;
+    event.preventDefault();
+    openModal(editLink.getAttribute("href"));
+  });
+
   const cartSummary = document.querySelector("[data-cart-summary]");
   if (cartSummary) {
     const budgetInput = cartSummary.querySelector("[data-budget-input]");

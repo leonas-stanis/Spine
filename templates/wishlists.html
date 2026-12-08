@@ -7,7 +7,14 @@
     <p class="muted"><span data-result-count>{{ rows|length }}</span> items</p>
     <p class="row-hint">Right-click a capsule for actions. Linked games open on click.</p>
     {% if show_price_credit %}
-      <p class="price-credit">Prices via <a href="https://gg.deals/" target="_blank" rel="noopener">GG.deals</a>{% if ggdeals_region %} · {{ ggdeals_region|upper }}{% endif %}{% if price_updated %} · updated {{ price_updated }}{% endif %}</p>
+      <p class="price-credit">
+        Prices from
+        {% if price_has_steam %}Steam{% endif %}
+        {% if price_has_steam and price_has_ggdeals %} and {% endif %}
+        {% if price_has_ggdeals %}<a href="https://gg.deals/" target="_blank" rel="noopener">GG.deals</a>{% endif %}
+        {% if ggdeals_region %} | {{ ggdeals_region|upper }}{% endif %}
+        {% if price_updated %} | updated {{ price_updated }}{% endif %}
+      </p>
     {% endif %}
   </div>
   <div class="head-actions">
@@ -18,7 +25,7 @@
         <button class="button secondary" type="submit">Sync Steam</button>
       </form>
     {% endif %}
-    {% if ggdeals_enabled %}
+    {% if prices_enabled %}
       <form class="inline-form" method="post" action="/wishlists/refresh-prices">
         <button class="button secondary" type="submit">Refresh prices</button>
       </form>
@@ -60,7 +67,7 @@
           data-bulk-id="{{ row["id"] }}"
           data-title="{{ row["raw_title"] }}"
           data-cover-base="/wishlists/{{ row["id"] }}"
-          {% if row["game_id"] %}data-detail-url="/games/{{ row["game_id"] }}"{% endif %}
+          data-detail-url="/wishlists/{{ row["id"] }}"
           data-move-cart-url="/wishlists/{{ row["id"] }}/move-to-cart"
           data-edit-url="/wishlists/{{ row["id"] }}/edit"
           data-delete-url="/wishlists/{{ row["id"] }}/delete"
@@ -85,12 +92,12 @@
                 <span class="capsule-pill">{{ group.platform }}</span>
                 {% if row["price"] %}
                   <a
-                    class="capsule-pill capsule-price{% if row["price"]["is_keyshop"] %} is-keyshop{% endif %}"
+                    class="capsule-pill capsule-price{% if row["price"]["is_keyshop"] %} is-keyshop{% elif row["price"]["is_steam"] %} is-steam{% endif %}"
                     href="{{ row["price"]["url"] }}"
                     target="_blank"
                     rel="noopener"
                     title="{{ row["price"]["tooltip"] }}"
-                  >{{ row["price"]["display"] }}{% if row["price"]["is_keyshop"] %}<span class="capsule-price-kind">KS</span>{% endif %}</a>
+                  >{{ row["price"]["display"] }}{% if row["price"]["is_keyshop"] %}<span class="capsule-price-kind">KS</span>{% elif row["price"]["is_steam"] %}<span class="capsule-price-kind">ST</span>{% endif %}</a>
                 {% endif %}
               </div>
             </div>

@@ -49,6 +49,27 @@ GGDEALS_REGIONS = {
     "se",
     "us",
 }
+STEAM_REGION_CONTEXT = {
+    "au": ("au", "AUD"),
+    "be": ("be", "EUR"),
+    "br": ("br", "BRL"),
+    "ca": ("ca", "CAD"),
+    "ch": ("ch", "CHF"),
+    "de": ("de", "EUR"),
+    "dk": ("dk", "DKK"),
+    "es": ("es", "EUR"),
+    "eu": ("de", "EUR"),
+    "fi": ("fi", "EUR"),
+    "fr": ("fr", "EUR"),
+    "gb": ("gb", "GBP"),
+    "ie": ("ie", "EUR"),
+    "it": ("it", "EUR"),
+    "nl": ("nl", "EUR"),
+    "no": ("no", "NOK"),
+    "pl": ("pl", "PLN"),
+    "se": ("se", "SEK"),
+    "us": ("us", "USD"),
+}
 IGDB_BASE_URL = "https://api.igdb.com/v4"
 TWITCH_TOKEN_URL = "https://id.twitch.tv/oauth2/token"
 IGDB_IMAGE_BASE_URL = "https://images.igdb.com/igdb/image/upload"
@@ -573,6 +594,70 @@ def fetch_steam_store_items(appids: list[int]) -> dict[str, Any]:
                     "type": str(item.get("type") or "game"),
                 }
     return {"status": "ok", "items": items}
+
+
+def fetch_steam_prices(
+    app_ids: list[int], *, region: str = "eu"
+) -> dict[str, Any]:
+    unique = sorted({int(app_id) for app_id in app_ids if app_id is not None})[:100]
+    if not unique:
+        return {
+            "status": "ok",
+            "items": {},
+            "missing": [],
+            "region": "eu",
+            "currency": "EUR",
+        }
+
+    normalized = (region or "eu").strip().lower()
+    if normalized not in STEAM_REGION_CONTEXT:
+        normalized = "eu"
+    country, currency = STEAM_REGION_CONTEXT[normalized]
+
+    items: dict[int, dict[str, Any]] = {}
+    for start in range(0, len(unique), 100):
+        chunk = unique[start : start + 100]
+        input_json = {
+            "ids": [{"appid": app_id} for app_id in chunk],
+            "context": {
+                "language": "english",
+                "country_code": country,
+                "steam_realm": 1,
+            },
+            "data_request": {"include_all_purchase_options": True},
+        }
+        url = (
+            f"{STEAM_STORE_ITEMS_URL}?input_json="
+            f"{urllib.parse.quote(json.dumps(input_json), safe='')}"
+        )
+        payload = _get_json(url, service="Steam")
+        for item in (payload.get("response") or {}).get("store_items") or []:
+            try:
+                app_id = int(item.get("appid"))
+            except (TypeError, ValueError):
+                continue
+            option = item.get("best_purchase_option") or {}
+            raw_cents = option.get("final_price_in_cents")
+            price = None
+            if raw_cents not in (None, ""):
+                try:
+                    price = int(raw_cents) / 100
+                except (TypeError, ValueError):
+                    price = None
+            items[app_id] = {
+                "name": str(item.get("name") or "").strip(),
+                "price": price,
+                "currency": currency,
+            }
+
+    missing = sorted(set(unique) - set(items))
+    return {
+        "status": "ok",
+        "items": items,
+        "missing": missing,
+        "region": normalized,
+        "currency": currency,
+    }
 
 
 def _fetch_steam_capsule_by_appid(app_id: int) -> dict[str, Any]:

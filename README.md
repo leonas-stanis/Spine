@@ -13,7 +13,7 @@ A personal game collection, backlog, and purchase tracker. Single-user, SQLite-b
 - Cover art from SteamGridDB, Steam, or IGDB; descriptions from Steam with a Wikipedia fallback.
 - Steam wishlist sync (no Steam API key required).
 - Time-to-beat lookup from HowLongToBeat in the game modal.
-- Cached GG.deals retail, keyshop, and historical-low prices on Steam-linked wishlist items.
+- Cached best-price comparisons across Steam and GG.deals retail/keyshop prices on Steam-linked wishlist items, with a dedicated wishlist item modal.
 - Installable PWA with Android/iOS icons, standalone display, and an offline fallback page.
 - Responsive mobile layout, including capsule columns controlled by a slider.
 - Self-hosted Nerd Font typography (Caskaydia Cove NF, Latin subset).
@@ -52,7 +52,7 @@ TWITCH_CLIENT_SECRET=your-twitch-client-secret
 # Optional: Steam wishlist sync (SteamID64 or custom profile name)
 STEAM_ID=7656119xxxxxxxxxx
 
-# Optional: GG.deals wishlist prices (free personal-use API key)
+# Optional: GG.deals retail/keyshop prices (free personal-use API key)
 GGDEALS_API_KEY=your-ggdeals-key
 GGDEALS_REGION=eu
 ```
@@ -134,17 +134,18 @@ The sync is idempotent; running it repeatedly is safe.
 
 Open a game's detail modal, and use **Fetch HLTB** next to **Time to beat**. It searches HowLongToBeat for the canonical title, fills the main story time, and offers main story, main + extra, completionist, and all-styles options as clickable values. Save the form to store the chosen time. No API key is needed, but the Pi needs internet access to reach HowLongToBeat; lookups time out after 20 seconds.
 
-### GG.deals prices
-
-Generate a free personal-use API key in your GG.deals settings and set `GGDEALS_API_KEY` in `.env`. `GGDEALS_REGION` is optional and defaults to `eu`; valid regions are `au, be, br, ca, ch, de, dk, es, eu, fi, fr, gb, ie, it, nl, no, pl, se, us`.
+### Wishlist prices (Steam + GG.deals)
 
 Only Steam-linked wishlist items can have prices, so run **Sync Steam** first. Then use **Refresh prices** on the Wishlists page.
 
-- The capsule shows the lowest current price across official retail stores and keyshops; keyshop prices are marked `KS` and use a dashed border.
-- Hovering shows retail, keyshop, and historical lows. The badge links to the game's GG.deals page.
-- Prices are cached in `wishlist_prices`; refresh is manual so page loads never hit the API.
-- The API allows 100 records per minute and 1000 per hour. Each click fetches at most 100 IDs; if you have more, refresh again after a minute and the next-oldest batch is fetched.
-- Prices are provided by [GG.deals](https://gg.deals/); attribution is shown on the Wishlists page.
+- **Steam is checked on every refresh** using Steam's store-browse endpoint; no key is needed for this.
+- **GG.deals is optional.** Set `GGDEALS_API_KEY` to add official-retail, keyshop, and historical-low prices. `GGDEALS_REGION` is optional and defaults to `eu`; valid regions are `au, be, br, ca, ch, de, dk, es, eu, fi, fr, gb, ie, it, nl, no, pl, se, us`. It also selects the Steam country/currency for the comparison.
+- The capsule shows the lowest current price across Steam, GG.deals retail, and GG.deals keyshops. `ST` marks a Steam-best price, `KS` marks a keyshop-best price, and the badge links to the winning store.
+- Hovering shows every current source plus historical lows.
+- Clicking a wishlist capsule opens a **wishlist item modal** with the cover, platform, Steam app link, price breakdown, historical lows, last update, and edit/move-to-cart actions. Linked games also get an "Open game details" button.
+- Prices are cached in `wishlist_prices`; refresh is manual so page loads never hit the APIs.
+- Each refresh checks at most 100 IDs. GG.deals allows 100 records per minute and 1000 per hour, so with more than 100 Steam-linked items, wait a minute and refresh the next batch.
+- Steam and GG.deals attribution is shown on the Wishlists page and in the item modal.
 
 ## PWA and mobile
 
@@ -301,7 +302,7 @@ csv/                 Source CSV exports (gitignored)
 - **App exits with a missing database:** `data/games.db` is required and gitignored. Restore a backup or run the importer with your CSVs.
 - **No cover art or descriptions:** set `STEAMGRIDDB_API_KEY` and/or `TWITCH_CLIENT_ID` + `TWITCH_CLIENT_SECRET`, then restart.
 - **No Sync Steam button:** set `STEAM_ID` in `.env` and restart. Make sure the Steam wishlist is public and not empty.
-- **No wishlist prices:** set `GGDEALS_API_KEY`, run **Sync Steam** so items have Steam app ids, then **Refresh prices**. A `429` means the 100-per-minute limit was reached; wait a minute and refresh the next batch.
+- **No wishlist prices:** run **Sync Steam** so items have Steam app ids, then **Refresh prices**. Steam prices work without a key; set `GGDEALS_API_KEY` for retail/keyshop comparisons. A `429` means the GG.deals 100-per-minute limit was reached; wait a minute and refresh the next batch.
 - **Tailscale shows 502:** the app is not running. Check `systemctl status spine` and `journalctl -u spine -n 50`.
 - **HTTPS/certificate errors:** enable MagicDNS and HTTPS certificates in Tailscale, or use `tailscale serve --bg --http=80 3000`.
 - **Old PWA icon:** remove the home-screen shortcut, reload the site, and add it again.
@@ -314,4 +315,4 @@ There is no authentication in the app. Keep it on your tailnet behind `tailscale
 
 ## Credits
 
-Cover art and metadata from SteamGridDB, Steam, IGDB, and Wikipedia; completion times from HowLongToBeat; prices from GG.deals. Built with Starlette, Uvicorn, Jinja, and SQLite. Typography: Caskaydia Cove Nerd Font (SIL OFL 1.1), subset for the web.
+Cover art and metadata from SteamGridDB, Steam, IGDB, and Wikipedia; completion times from HowLongToBeat; prices from Steam and GG.deals. Built with Starlette, Uvicorn, Jinja, and SQLite. Typography: Caskaydia Cove Nerd Font (SIL OFL 1.1), subset for the web.

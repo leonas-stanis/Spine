@@ -131,6 +131,8 @@ CREATE TABLE wishlist_prices (
     current_keyshops   REAL,
     historical_retail  REAL,
     historical_keyshops REAL,
+    steam_price        REAL,
+    steam_currency     TEXT,
     currency           TEXT,
     fetched_at         TEXT NOT NULL DEFAULT (datetime('now'))
 );

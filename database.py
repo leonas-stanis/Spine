@@ -242,11 +242,25 @@ def db_connect() -> sqlite3.Connection:
             current_keyshops    REAL,
             historical_retail   REAL,
             historical_keyshops REAL,
+            steam_price         REAL,
+            steam_currency      TEXT,
             currency            TEXT,
             fetched_at          TEXT NOT NULL DEFAULT (datetime('now'))
         )
         """
     )
+    price_columns = {
+        row["name"]
+        for row in connection.execute("PRAGMA table_info(wishlist_prices)")
+    }
+    if "steam_price" not in price_columns:
+        connection.execute(
+            "ALTER TABLE wishlist_prices ADD COLUMN steam_price REAL"
+        )
+    if "steam_currency" not in price_columns:
+        connection.execute(
+            "ALTER TABLE wishlist_prices ADD COLUMN steam_currency TEXT"
+        )
     wishlist_columns = {
         row["name"]
         for row in connection.execute("PRAGMA table_info(wishlist_items)")

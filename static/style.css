@@ -1447,6 +1447,11 @@ html.capsule-text-hidden .capsule-info {
   border-style: dashed;
 }
 
+.capsule-price.is-steam {
+  border-color: rgba(126, 170, 214, 0.55);
+  background: rgba(22, 40, 62, 0.78);
+}
+
 .capsule-price-kind {
   margin-left: 4px;
   font-size: 0.58rem;

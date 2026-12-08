@@ -1,0 +1,115 @@
+<div class="modal-head">
+  <h2>{{ item["raw_title"] }}</h2>
+  <button type="button" class="modal-close" data-close-detail aria-label="Close">&times;</button>
+</div>
+<div class="detail-modal-body">
+  <div class="game-detail">
+    <aside class="game-detail-art">
+      {% if item["cover_url"] %}
+        <img src="{{ item["cover_url"] }}" alt="{{ item["raw_title"] }} cover art">
+      {% else %}
+        <div class="detail-placeholder">
+          <span>No cover cached yet.</span>
+        </div>
+      {% endif %}
+    </aside>
+
+    <section class="game-detail-info">
+      <h2>Wishlist item</h2>
+
+      <dl class="detail-facts">
+        <div>
+          <dt>Platform</dt>
+          <dd>{% if item["platform_label"] %}{{ item["platform_label"] }}{% else %}&mdash;{% endif %}</dd>
+        </div>
+        <div>
+          <dt>Steam app</dt>
+          <dd>
+            {% if item["steam_app_id"] %}
+              <a href="https://store.steampowered.com/app/{{ item["steam_app_id"] }}/" target="_blank" rel="noopener">{{ item["steam_app_id"] }}</a>
+            {% else %}
+              &mdash;
+            {% endif %}
+          </dd>
+        </div>
+        <div>
+          <dt>Best price</dt>
+          <dd>
+            {% if price["summary"] %}
+              {{ price["summary"]["display"] }}
+              {% if price["summary"]["is_keyshop"] %}(keyshop){% elif price["summary"]["is_steam"] %}(Steam){% elif price["summary"]["source"] == "retail" %}(retail){% endif %}
+            {% else %}
+              &mdash;
+            {% endif %}
+          </dd>
+        </div>
+        <div>
+          <dt>Steam</dt>
+          <dd>{% if price["steam"] %}{{ price["steam"] }}{% else %}&mdash;{% endif %}</dd>
+        </div>
+        <div>
+          <dt>Retail</dt>
+          <dd>{% if price["retail"] %}{{ price["retail"] }}{% else %}&mdash;{% endif %}</dd>
+        </div>
+        <div>
+          <dt>Keyshop</dt>
+          <dd>{% if price["keyshop"] %}{{ price["keyshop"] }}{% else %}&mdash;{% endif %}</dd>
+        </div>
+        <div>
+          <dt>Historical low</dt>
+          <dd>
+            {% if price["low_retail"] %}Retail {{ price["low_retail"] }}{% endif %}
+            {% if price["low_retail"] and price["low_keyshop"] %} | {% endif %}
+            {% if price["low_keyshop"] %}Keyshop {{ price["low_keyshop"] }}{% endif %}
+            {% if not price["low_retail"] and not price["low_keyshop"] %}&mdash;{% endif %}
+          </dd>
+        </div>
+        <div>
+          <dt>Updated</dt>
+          <dd>{% if price["updated"] %}{{ price["updated"] }}{% else %}&mdash;{% endif %}</dd>
+        </div>
+        <div>
+          <dt>Game</dt>
+          <dd>
+            {% if item["game_id"] %}
+              <a href="/games/{{ item["game_id"] }}" data-game-detail>{{ item["canonical_title"] or item["raw_title"] }}</a>
+            {% else %}
+              &mdash;
+            {% endif %}
+          </dd>
+        </div>
+        {% if price["gg_url"] %}
+          <div>
+            <dt>GG.deals</dt>
+            <dd><a href="{{ price["gg_url"] }}" target="_blank" rel="noopener">Open price page</a></dd>
+          </div>
+        {% endif %}
+      </dl>
+
+      {% if price["has_ggdeals"] or price["has_steam"] %}
+        <p class="detail-credit">
+          Prices from
+          {% if price["has_ggdeals"] %}<a href="https://gg.deals/" target="_blank" rel="noopener">GG.deals</a>{% endif %}
+          {% if price["has_ggdeals"] and price["has_steam"] %} and Steam{% elif price["has_steam"] %}Steam{% endif %}
+        </p>
+      {% endif %}
+
+      {% if not item["steam_app_id"] %}
+        <p class="field-help">No Steam app id is linked, so price data is unavailable. Run Sync Steam first.</p>
+      {% elif not price["has_steam"] and not price["has_ggdeals"] %}
+        <p class="field-help">No prices cached yet. Use Refresh prices on the Wishlists page.</p>
+      {% endif %}
+
+      <div class="form-actions">
+        <a class="button secondary" href="/wishlists/{{ item["id"] }}/edit" data-edit-modal>Edit item</a>
+        <form class="inline-form" method="post" action="/wishlists/{{ item["id"] }}/move-to-cart">
+          <input type="hidden" name="return_to" value="/wishlists">
+          <button class="button secondary" type="submit">Move to cart</button>
+        </form>
+        {% if item["game_id"] %}
+          <a class="button secondary" href="/games/{{ item["game_id"] }}" data-game-detail>Open game details</a>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+</div>
