@@ -2671,6 +2671,105 @@ html[data-wipe="down"] .page-wipe::after {
   font-weight: 600;
 }
 
+/* Mobile polish */
+@media (max-width: 760px) {
+  .wrap {
+    padding-left: max(12px, env(safe-area-inset-left));
+    padding-right: max(12px, env(safe-area-inset-right));
+  }
+
+  .header-inner {
+    gap: 6px;
+    padding-top: 8px;
+    padding-bottom: 6px;
+  }
+
+  .tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 2px;
+    padding: 2px 0 4px;
+    margin: 0;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .tab {
+    flex: 0 0 auto;
+    padding: 8px 11px;
+    font-size: 0.88rem;
+  }
+
+  .page-head {
+    margin: 16px 0 12px;
+    gap: 10px;
+  }
+
+  .row-hint {
+    display: none;
+  }
+
+  .head-actions {
+    width: 100%;
+    gap: 6px;
+  }
+
+  .head-actions .button {
+    min-height: 34px;
+    padding: 7px 10px;
+    font-size: 0.82rem;
+  }
+
+  .view-toggle a {
+    padding: 7px 10px;
+  }
+
+  .capsule-columns {
+    display: none;
+  }
+
+  .filters {
+    gap: 6px;
+  }
+
+  .capsule-grid {
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 10px;
+    margin-bottom: 24px;
+  }
+
+  .capsule-info {
+    padding: 9px 9px 10px;
+    gap: 4px;
+  }
+
+  .capsule-title {
+    font-size: 0.84rem;
+  }
+
+  .table-wrap {
+    max-height: none;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .table-wrap > table {
+    min-width: 0;
+  }
+
+  .table-games th:nth-child(3),
+  .table-games td:nth-child(3),
+  .table-games th:nth-child(4),
+  .table-games td:nth-child(4) {
+    display: none;
+  }
+
+  .bulk-bar {
+    position: static;
+  }
+}
+
 @media (max-width: 760px) {
   .game-detail {
     grid-template-columns: 1fr;
