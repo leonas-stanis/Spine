@@ -5,8 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0d0609">
   <title>{% block title %}Spine{% endblock %}</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/icon-32.png?v=20261208-2">
+  <link rel="icon" type="image/svg+xml" href="/static/icon.svg?v=20261208-2">
+  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v=20261208-2">
   <script src="/static/prefs.js?v=20261206-6"></script>
-  <link rel="stylesheet" href="/static/style.css?v=20261207-5">
+  <link rel="stylesheet" href="/static/style.css?v=20261208-2">
   <script>
     (() => {
       try {
@@ -59,7 +62,10 @@
   <div class="page-wipe" aria-hidden="true"></div>
   <header class="site-header">
     <div class="wrap header-inner">
-      <a class="brand" href="/backlog">Spine</a>
+      <a class="brand" href="/backlog">
+        <img class="brand-mark" src="/static/icon.svg?v=20261208-2" alt="" width="22" height="22" aria-hidden="true">
+        <span>Spine</span>
+      </a>
       <nav class="tabs" aria-label="Sections">
         {% set tabs = [
           ("backlog", "Backlog"),
