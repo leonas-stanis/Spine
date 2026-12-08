@@ -19,8 +19,10 @@ from database import (
 from forms import wishlist_add_titles_form_context, wishlist_form_context
 from game_titles import identity_key
 from integrations import (
+    GGDEALS_REGIONS,
     IntegrationError,
     fetch_game_grid_options,
+    fetch_ggdeals_prices,
     fetch_grid,
     fetch_grid_options,
     fetch_igdb_cover,
@@ -32,6 +34,81 @@ from integrations import (
 )
 from validation import FormError
 from web import read_form, render_form, safe_return_to
+
+
+_GGDEALS_SYMBOLS = {
+    "AUD": "A$",
+    "BGN": "лв",
+    "BRL": "R$",
+    "CAD": "C$",
+    "CHF": "CHF",
+    "CZK": "Kč",
+    "DKK": "kr",
+    "EUR": "€",
+    "GBP": "£",
+    "HUF": "Ft",
+    "NOK": "kr",
+    "PLN": "zł",
+    "RON": "lei",
+    "SEK": "kr",
+    "USD": "$",
+}
+_GGDEALS_SUFFIX = {"BGN", "CHF", "CZK", "DKK", "HUF", "NOK", "PLN", "RON", "SEK"}
+
+
+def _format_ggdeals_money(value: float | None, currency: str) -> str:
+    if value is None:
+        return ""
+    code = (currency or "").upper()
+    symbol = _GGDEALS_SYMBOLS.get(code)
+    if not symbol:
+        return f"{value:,.2f} {code}".strip()
+    if code in _GGDEALS_SUFFIX:
+        return f"{value:,.2f} {symbol}"
+    return f"{symbol}{value:,.2f}"
+
+
+def _wishlist_price_summary(row) -> dict | None:
+    retail = row["current_retail"]
+    keyshop = row["current_keyshops"]
+    options = []
+    if retail is not None:
+        options.append(("retail", retail))
+    if keyshop is not None:
+        options.append(("keyshop", keyshop))
+    if not options:
+        return None
+
+    kind, best = min(options, key=lambda item: item[1])
+    currency = row["currency"] or ""
+    parts = []
+    if retail is not None:
+        parts.append(f"Retail {_format_ggdeals_money(retail, currency)}")
+    if keyshop is not None:
+        parts.append(f"Keyshop {_format_ggdeals_money(keyshop, currency)}")
+    if row["historical_retail"] is not None:
+        parts.append(
+            f"Low retail {_format_ggdeals_money(row['historical_retail'], currency)}"
+        )
+    if row["historical_keyshops"] is not None:
+        parts.append(
+            f"Low keyshop {_format_ggdeals_money(row['historical_keyshops'], currency)}"
+        )
+    parts.append("Prices from GG.deals")
+    return {
+        "display": _format_ggdeals_money(best, currency),
+        "is_keyshop": kind == "keyshop",
+        "url": row["price_url"] or "https://gg.deals/",
+        "tooltip": " · ".join(parts),
+        "currency": currency,
+    }
+
+
+def _short_timestamp(value: str | None) -> str:
+    if not value:
+        return ""
+    return value[:16]
+
 
 
 def wishlists(request: Request):
@@ -50,18 +127,37 @@ def wishlists(request: Request):
             w.game_id,
             w.raw_title,
             w.platform_label,
+            w.steam_app_id,
             g.canonical_title,
-            COALESCE(wc.url, gc.thumb, gc.url) AS cover_url
+            COALESCE(wc.url, gc.thumb, gc.url) AS cover_url,
+            wp.current_retail,
+            wp.current_keyshops,
+            wp.historical_retail,
+            wp.historical_keyshops,
+            wp.currency,
+            wp.url AS price_url,
+            wp.title AS price_title,
+            wp.fetched_at AS price_fetched_at
         FROM wishlist_items w
         LEFT JOIN games g ON g.id = w.game_id
         LEFT JOIN wishlist_covers wc ON wc.wishlist_id = w.id
         LEFT JOIN game_covers gc ON gc.game_id = w.game_id
+        LEFT JOIN wishlist_prices wp ON wp.steam_app_id = w.steam_app_id
         WHERE 1 = 1
         {search_sql}
         ORDER BY w.platform_label, w.raw_title
     """
     with db() as connection:
-        rows = connection.execute(sql, params).fetchall()
+        raw_rows = connection.execute(sql, params).fetchall()
+
+    rows: list[dict] = []
+    price_updated = ""
+    for raw in raw_rows:
+        row = dict(raw)
+        row["price"] = _wishlist_price_summary(raw)
+        if row["price"] and raw["price_fetched_at"]:
+            price_updated = max(price_updated, raw["price_fetched_at"])
+        rows.append(row)
 
     grouped: dict[str, list] = {}
     for row in rows:
@@ -71,6 +167,10 @@ def wishlists(request: Request):
         {"platform": platform, "rows": items}
         for platform, items in grouped.items()
     ]
+
+    region = (os.environ.get("GGDEALS_REGION") or "eu").strip().lower()
+    if region not in GGDEALS_REGIONS:
+        region = "eu"
 
     return templates.TemplateResponse(
         request,
@@ -84,6 +184,14 @@ def wishlists(request: Request):
             "steam_enabled": bool((os.environ.get("STEAM_ID") or "").strip()),
             "steam_notice": (request.query_params.get("steam_notice") or "").strip(),
             "steam_error": (request.query_params.get("steam_error") or "").strip(),
+            "ggdeals_enabled": bool(
+                (os.environ.get("GGDEALS_API_KEY") or "").strip()
+            ),
+            "ggdeals_region": region,
+            "show_price_credit": any(row["price"] for row in rows),
+            "price_updated": _short_timestamp(price_updated),
+            "price_notice": (request.query_params.get("price_notice") or "").strip(),
+            "price_error": (request.query_params.get("price_error") or "").strip(),
         },
     )
 
@@ -255,6 +363,13 @@ def _steam_redirect(**params: str) -> RedirectResponse:
     )
 
 
+def _price_redirect(**params: str) -> RedirectResponse:
+    return RedirectResponse(
+        "/wishlists?" + urlencode(params),
+        status_code=303,
+    )
+
+
 def wishlists_sync_steam(_request: Request):
     steam_id = (os.environ.get("STEAM_ID") or "").strip()
     if not steam_id:
@@ -286,6 +401,105 @@ def wishlists_sync_steam(_request: Request):
     if counts["skipped"]:
         message += f", {counts['skipped']} skipped"
     return _steam_redirect(steam_notice=message)
+
+
+def wishlists_refresh_prices(_request: Request):
+    api_key = (os.environ.get("GGDEALS_API_KEY") or "").strip()
+    if not api_key:
+        return _price_redirect(
+            price_error=(
+                "Set GGDEALS_API_KEY in .env and restart Spine to fetch prices."
+            )
+        )
+
+    region = (os.environ.get("GGDEALS_REGION") or "eu").strip().lower()
+    if region not in GGDEALS_REGIONS:
+        region = "eu"
+
+    with db() as connection:
+        rows = connection.execute(
+            """
+            SELECT
+                w.steam_app_id,
+                MAX(wp.fetched_at) AS fetched_at
+            FROM wishlist_items w
+            LEFT JOIN wishlist_prices wp ON wp.steam_app_id = w.steam_app_id
+            WHERE w.steam_app_id IS NOT NULL
+            GROUP BY w.steam_app_id
+            ORDER BY fetched_at IS NOT NULL, fetched_at, w.steam_app_id
+            """
+        ).fetchall()
+    app_ids = [int(row["steam_app_id"]) for row in rows]
+    if not app_ids:
+        return _price_redirect(
+            price_error="No Steam-linked wishlist items. Run Sync Steam first."
+        )
+
+    batch = app_ids[:100]
+    try:
+        result = fetch_ggdeals_prices(batch, region=region, key=api_key)
+    except IntegrationError as exc:
+        return _price_redirect(price_error=str(exc))
+
+    items = result.get("items") or {}
+    missing = result.get("missing") or []
+    with db(write=True) as connection:
+        for app_id, price in items.items():
+            connection.execute(
+                """
+                INSERT INTO wishlist_prices
+                    (steam_app_id, title, url, current_retail, current_keyshops,
+                     historical_retail, historical_keyshops, currency, fetched_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+                ON CONFLICT(steam_app_id) DO UPDATE SET
+                    title = excluded.title,
+                    url = excluded.url,
+                    current_retail = excluded.current_retail,
+                    current_keyshops = excluded.current_keyshops,
+                    historical_retail = excluded.historical_retail,
+                    historical_keyshops = excluded.historical_keyshops,
+                    currency = excluded.currency,
+                    fetched_at = datetime('now')
+                """,
+                (
+                    app_id,
+                    price.get("title") or None,
+                    price.get("url") or None,
+                    price.get("current_retail"),
+                    price.get("current_keyshops"),
+                    price.get("historical_retail"),
+                    price.get("historical_keyshops"),
+                    price.get("currency") or None,
+                ),
+            )
+        for app_id in missing:
+            connection.execute(
+                """
+                INSERT INTO wishlist_prices (steam_app_id, fetched_at)
+                VALUES (?, datetime('now'))
+                ON CONFLICT(steam_app_id) DO UPDATE SET
+                    title = NULL,
+                    url = NULL,
+                    current_retail = NULL,
+                    current_keyshops = NULL,
+                    historical_retail = NULL,
+                    historical_keyshops = NULL,
+                    currency = NULL,
+                    fetched_at = datetime('now')
+                """,
+                (app_id,),
+            )
+
+    message = f"GG.deals updated {len(items)} of {len(batch)} prices"
+    if missing:
+        message += f" ({len(missing)} not listed)"
+    remaining = len(app_ids) - len(batch)
+    if remaining > 0:
+        message += (
+            f". {remaining} more queued; refresh again after a minute "
+            "(100 prices/min limit)."
+        )
+    return _price_redirect(price_notice=message)
 
 
 def _valid_cover_url(value: str) -> bool:

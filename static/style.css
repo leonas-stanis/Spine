@@ -1421,6 +1421,39 @@ html.capsule-text-hidden .capsule-info {
   white-space: nowrap;
 }
 
+.price-credit {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.price-credit a {
+  color: var(--accent);
+}
+
+.capsule-price {
+  border-color: rgba(212, 163, 95, 0.55);
+  background: rgba(140, 29, 51, 0.74);
+  color: #fff3e3;
+  text-decoration: none;
+}
+
+.capsule-price:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.capsule-price.is-keyshop {
+  border-style: dashed;
+}
+
+.capsule-price-kind {
+  margin-left: 4px;
+  font-size: 0.58rem;
+  letter-spacing: 0.08em;
+  opacity: 0.85;
+}
+
 .capsule-price {
   border-color: rgba(212, 163, 95, 0.4);
   color: #f0d3a4;

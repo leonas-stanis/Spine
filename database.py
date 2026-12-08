@@ -232,6 +232,21 @@ def db_connect() -> sqlite3.Connection:
         )
         """
     )
+    connection.execute(
+        """
+        CREATE TABLE IF NOT EXISTS wishlist_prices (
+            steam_app_id        INTEGER PRIMARY KEY,
+            title               TEXT,
+            url                 TEXT,
+            current_retail      REAL,
+            current_keyshops    REAL,
+            historical_retail   REAL,
+            historical_keyshops REAL,
+            currency            TEXT,
+            fetched_at          TEXT NOT NULL DEFAULT (datetime('now'))
+        )
+        """
+    )
     wishlist_columns = {
         row["name"]
         for row in connection.execute("PRAGMA table_info(wishlist_items)")

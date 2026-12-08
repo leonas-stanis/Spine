@@ -123,6 +123,18 @@ CREATE TABLE wishlist_covers (
     fetched_at  TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+CREATE TABLE wishlist_prices (
+    steam_app_id       INTEGER PRIMARY KEY,
+    title              TEXT,
+    url                TEXT,
+    current_retail     REAL,
+    current_keyshops   REAL,
+    historical_retail  REAL,
+    historical_keyshops REAL,
+    currency           TEXT,
+    fetched_at         TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 CREATE TABLE cart_items (
     id             INTEGER PRIMARY KEY,
     title          TEXT NOT NULL,

@@ -6,6 +6,9 @@
     <h1>Wishlists</h1>
     <p class="muted"><span data-result-count>{{ rows|length }}</span> items</p>
     <p class="row-hint">Right-click a capsule for actions. Linked games open on click.</p>
+    {% if show_price_credit %}
+      <p class="price-credit">Prices via <a href="https://gg.deals/" target="_blank" rel="noopener">GG.deals</a>{% if ggdeals_region %} · {{ ggdeals_region|upper }}{% endif %}{% if price_updated %} · updated {{ price_updated }}{% endif %}</p>
+    {% endif %}
   </div>
   <div class="head-actions">
     <a class="button" href="/wishlists/new" data-add-modal>Add item</a>
@@ -13,6 +16,11 @@
     {% if steam_enabled %}
       <form class="inline-form" method="post" action="/wishlists/sync-steam">
         <button class="button secondary" type="submit">Sync Steam</button>
+      </form>
+    {% endif %}
+    {% if ggdeals_enabled %}
+      <form class="inline-form" method="post" action="/wishlists/refresh-prices">
+        <button class="button secondary" type="submit">Refresh prices</button>
       </form>
     {% endif %}
     {% include "_capsule_text_toggle.html" %}
@@ -30,6 +38,11 @@
   <div class="alert" role="alert">{{ steam_error }}</div>
 {% elif steam_notice %}
   <div class="alert is-success" role="status">{{ steam_notice }}</div>
+{% endif %}
+{% if price_error %}
+  <div class="alert" role="alert">{{ price_error }}</div>
+{% elif price_notice %}
+  <div class="alert is-success" role="status">{{ price_notice }}</div>
 {% endif %}
 
 <div data-results>
@@ -70,6 +83,15 @@
               <span class="capsule-title">{{ row["raw_title"] }}</span>
               <div class="capsule-meta">
                 <span class="capsule-pill">{{ group.platform }}</span>
+                {% if row["price"] %}
+                  <a
+                    class="capsule-pill capsule-price{% if row["price"]["is_keyshop"] %} is-keyshop{% endif %}"
+                    href="{{ row["price"]["url"] }}"
+                    target="_blank"
+                    rel="noopener"
+                    title="{{ row["price"]["tooltip"] }}"
+                  >{{ row["price"]["display"] }}{% if row["price"]["is_keyshop"] %}<span class="capsule-price-kind">KS</span>{% endif %}</a>
+                {% endif %}
               </div>
             </div>
           </div>

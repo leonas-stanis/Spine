@@ -27,6 +27,28 @@ STEAM_ASSET_BASE_URL = "https://shared.cloudflare.steamstatic.com/store_item_ass
 STEAM_WISHLIST_URL = "https://api.steampowered.com/IWishlistService/GetWishlist/v1/"
 STEAM_STORE_ITEMS_URL = "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/"
 STEAM_PROFILE_URL = "https://steamcommunity.com/id"
+GGDEALS_PRICES_URL = "https://api.gg.deals/v1/prices/by-steam-app-id/"
+GGDEALS_REGIONS = {
+    "au",
+    "be",
+    "br",
+    "ca",
+    "ch",
+    "de",
+    "dk",
+    "es",
+    "eu",
+    "fi",
+    "fr",
+    "gb",
+    "ie",
+    "it",
+    "nl",
+    "no",
+    "pl",
+    "se",
+    "us",
+}
 IGDB_BASE_URL = "https://api.igdb.com/v4"
 TWITCH_TOKEN_URL = "https://id.twitch.tv/oauth2/token"
 IGDB_IMAGE_BASE_URL = "https://images.igdb.com/igdb/image/upload"
@@ -662,6 +684,107 @@ async def fetch_hltb_times(title: str) -> dict[str, Any]:
         _hltb_cache.clear()
     _hltb_cache[cache_key] = payload
     return payload
+
+
+def _to_float(value: Any) -> float | None:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _ggdeals_request(url: str) -> Any:
+    request = urllib.request.Request(
+        url,
+        headers={"User-Agent": USER_AGENT, "Accept": "application/json"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=15) as response:
+            return json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        message = ""
+        try:
+            payload = json.loads(exc.read().decode("utf-8"))
+            message = str((payload.get("data") or {}).get("message") or "")
+        except (ValueError, UnicodeDecodeError, AttributeError):
+            message = ""
+        if exc.code == 429:
+            raise IntegrationError(
+                message
+                or "GG.deals rate limit reached. Try again in a minute."
+            ) from exc
+        if exc.code in {401, 403}:
+            raise IntegrationError("GG.deals rejected the API key.") from exc
+        raise IntegrationError(
+            message or f"GG.deals request failed with HTTP {exc.code}."
+        ) from exc
+    except urllib.error.URLError as exc:
+        raise IntegrationError("Could not reach GG.deals.") from exc
+    except (ValueError, UnicodeDecodeError) as exc:
+        raise IntegrationError("GG.deals returned an unexpected response.") from exc
+
+
+def fetch_ggdeals_prices(
+    app_ids: list[int],
+    *,
+    region: str = "eu",
+    key: str | None = None,
+) -> dict[str, Any]:
+    api_key = (key or os.environ.get("GGDEALS_API_KEY") or "").strip()
+    if not api_key:
+        raise IntegrationError("GGDEALS_API_KEY is not configured.")
+
+    ids = sorted({int(app_id) for app_id in app_ids if app_id is not None})[:100]
+    if not ids:
+        return {
+            "status": "ok",
+            "items": {},
+            "missing": [],
+            "requested": 0,
+            "region": region,
+        }
+
+    normalized_region = (region or "eu").strip().lower()
+    if normalized_region not in GGDEALS_REGIONS:
+        normalized_region = "eu"
+
+    query = urllib.parse.urlencode(
+        {
+            "ids": ",".join(str(app_id) for app_id in ids),
+            "key": api_key,
+            "region": normalized_region,
+        }
+    )
+    payload = _ggdeals_request(f"{GGDEALS_PRICES_URL}?{query}")
+    if not payload.get("success"):
+        message = (payload.get("data") or {}).get("message")
+        raise IntegrationError(message or "GG.deals returned an error.")
+
+    data = payload.get("data") or {}
+    items: dict[int, dict[str, Any]] = {}
+    missing: list[int] = []
+    for app_id in ids:
+        entry = data.get(str(app_id))
+        if not entry:
+            missing.append(app_id)
+            continue
+        prices = entry.get("prices") or {}
+        items[app_id] = {
+            "title": str(entry.get("title") or ""),
+            "url": str(entry.get("url") or ""),
+            "current_retail": _to_float(prices.get("currentRetail")),
+            "current_keyshops": _to_float(prices.get("currentKeyshops")),
+            "historical_retail": _to_float(prices.get("historicalRetail")),
+            "historical_keyshops": _to_float(prices.get("historicalKeyshops")),
+            "currency": str(prices.get("currency") or "").upper(),
+        }
+    return {
+        "status": "ok",
+        "items": items,
+        "missing": missing,
+        "requested": len(ids),
+        "region": normalized_region,
+    }
 
 
 def _igdb_access_token(client_id: str, client_secret: str) -> str:
