@@ -232,6 +232,19 @@ def db_connect() -> sqlite3.Connection:
         )
         """
     )
+    wishlist_columns = {
+        row["name"]
+        for row in connection.execute("PRAGMA table_info(wishlist_items)")
+    }
+    if "steam_app_id" not in wishlist_columns:
+        connection.execute("ALTER TABLE wishlist_items ADD COLUMN steam_app_id INTEGER")
+    connection.execute(
+        """
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_wishlist_items_steam_app
+        ON wishlist_items(steam_app_id)
+        WHERE steam_app_id IS NOT NULL
+        """
+    )
     connection.commit()
     return connection
 

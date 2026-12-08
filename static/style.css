@@ -843,6 +843,17 @@ button.clear:hover {
   color: #f3c2c6;
 }
 
+.alert.is-success {
+  border-color: rgba(94, 174, 128, 0.45);
+  background: rgba(94, 174, 128, 0.12);
+  color: #c8e8d5;
+}
+
+.inline-form {
+  display: inline-flex;
+  margin: 0;
+}
+
 .context-menu {
   position: fixed;
   z-index: 100;

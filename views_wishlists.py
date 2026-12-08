@@ -1,21 +1,34 @@
 from __future__ import annotations
 
-from urllib.parse import urlsplit
+import os
+from urllib.parse import urlencode, urlsplit
 
 from starlette.exceptions import HTTPException
 from starlette.requests import Request
 from starlette.responses import JSONResponse, RedirectResponse
 
 from config import PLATFORM_OPTIONS, templates
-from database import cleanup_game_if_orphan, db, get_wishlist_item, save_wishlist
+from database import (
+    cleanup_game_if_orphan,
+    db,
+    find_game_by_key,
+    get_wishlist_item,
+    resolve_title,
+    save_wishlist,
+)
 from forms import wishlist_add_titles_form_context, wishlist_form_context
+from game_titles import identity_key
 from integrations import (
+    IntegrationError,
     fetch_game_grid_options,
     fetch_grid,
     fetch_grid_options,
     fetch_igdb_cover,
     fetch_sgdb_games,
     fetch_steam_capsule,
+    fetch_steam_capsule_by_appid,
+    fetch_steam_store_items,
+    fetch_steam_wishlist,
 )
 from validation import FormError
 from web import read_form, render_form, safe_return_to
@@ -68,6 +81,9 @@ def wishlists(request: Request):
             "rows": rows,
             "wishlist_groups": wishlist_groups,
             "q": q,
+            "steam_enabled": bool((os.environ.get("STEAM_ID") or "").strip()),
+            "steam_notice": (request.query_params.get("steam_notice") or "").strip(),
+            "steam_error": (request.query_params.get("steam_error") or "").strip(),
         },
     )
 
@@ -141,6 +157,135 @@ async def wishlist_add_titles_post(request: Request):
         )
 
     return RedirectResponse("/wishlists", status_code=303)
+
+
+def _apply_steam_wishlist(connection, items: list[dict], names: dict) -> dict[str, int]:
+    counts = {"added": 0, "adopted": 0, "removed": 0, "skipped": 0}
+    if not items:
+        return counts
+
+    existing = {
+        int(row["steam_app_id"]): row
+        for row in connection.execute(
+            """
+            SELECT id, game_id, raw_title, steam_app_id
+            FROM wishlist_items
+            WHERE steam_app_id IS NOT NULL
+            """
+        )
+    }
+    manual: dict[str, object] = {}
+    for row in connection.execute(
+        """
+        SELECT id, raw_title
+        FROM wishlist_items
+        WHERE platform_label = 'Steam' AND steam_app_id IS NULL
+        """
+    ):
+        key = identity_key(row["raw_title"])
+        if key and key not in manual:
+            manual[key] = row
+
+    source_row = int(
+        connection.execute(
+            "SELECT COALESCE(MAX(source_row), 0) FROM wishlist_items"
+        ).fetchone()[0]
+    )
+    fetched_appids: set[int] = set()
+
+    for item in items:
+        try:
+            appid = int(item["appid"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        fetched_appids.add(appid)
+        title = str((names.get(appid) or {}).get("name") or "").strip()
+        if not title:
+            counts["skipped"] += 1
+            continue
+        if appid in existing:
+            continue
+
+        key = identity_key(title)
+        match = manual.pop(key, None) if key else None
+        if match is not None:
+            connection.execute(
+                """
+                UPDATE wishlist_items
+                SET steam_app_id = ?, raw_title = ?
+                WHERE id = ?
+                """,
+                (appid, title, match["id"]),
+            )
+            counts["adopted"] += 1
+            continue
+
+        game_id = None
+        resolved_title = resolve_title(title, "wishlist")
+        game_key = identity_key(resolved_title)
+        game_row = find_game_by_key(connection, game_key) if game_key else None
+        if game_row:
+            game_id = int(game_row["id"])
+        source_row += 1
+        connection.execute(
+            """
+            INSERT INTO wishlist_items
+                (game_id, raw_title, platform_label, source_row, steam_app_id)
+            VALUES (?, ?, 'Steam', ?, ?)
+            """,
+            (game_id, title, source_row, appid),
+        )
+        counts["added"] += 1
+
+    for appid, row in existing.items():
+        if appid in fetched_appids:
+            continue
+        connection.execute("DELETE FROM wishlist_items WHERE id = ?", (row["id"],))
+        if row["game_id"]:
+            cleanup_game_if_orphan(connection, int(row["game_id"]))
+        counts["removed"] += 1
+
+    return counts
+
+
+def _steam_redirect(**params: str) -> RedirectResponse:
+    return RedirectResponse(
+        "/wishlists?" + urlencode(params),
+        status_code=303,
+    )
+
+
+def wishlists_sync_steam(_request: Request):
+    steam_id = (os.environ.get("STEAM_ID") or "").strip()
+    if not steam_id:
+        return _steam_redirect(
+            steam_error="Set STEAM_ID in .env and restart Spine to sync Steam."
+        )
+
+    try:
+        wishlist = fetch_steam_wishlist(steam_id)
+        items = wishlist.get("items") or []
+        if not items:
+            return _steam_redirect(
+                steam_error=(
+                    "No Steam wishlist items were found. Make sure your Steam "
+                    "wishlist is public and not empty."
+                )
+            )
+        catalog = fetch_steam_store_items([int(item["appid"]) for item in items])
+        names = catalog.get("items") or {}
+        with db(write=True) as connection:
+            counts = _apply_steam_wishlist(connection, items, names)
+    except IntegrationError as exc:
+        return _steam_redirect(steam_error=str(exc))
+
+    message = (
+        f"Steam wishlist synced: {counts['added']} new, "
+        f"{counts['adopted']} matched, {counts['removed']} removed"
+    )
+    if counts["skipped"]:
+        message += f", {counts['skipped']} skipped"
+    return _steam_redirect(steam_notice=message)
 
 
 def _valid_cover_url(value: str) -> bool:
@@ -287,6 +432,7 @@ def wishlist_cover(request: Request):
                 w.id,
                 w.game_id,
                 w.raw_title,
+                w.steam_app_id,
                 g.canonical_title,
                 wc.url AS wishlist_cover_url,
                 gc.url AS game_cover_url,
@@ -333,7 +479,11 @@ def wishlist_cover(request: Request):
             )
         return JSONResponse({"status": "ok", "url": cover_url})
 
-    steam_cover = fetch_steam_capsule(item["raw_title"])
+    steam_cover = {"status": "not-found", "message": ""}
+    if item["steam_app_id"]:
+        steam_cover = fetch_steam_capsule_by_appid(item["steam_app_id"])
+    if steam_cover.get("status") != "ok":
+        steam_cover = fetch_steam_capsule(item["raw_title"])
     if steam_cover.get("status") != "ok" and item["canonical_title"]:
         steam_cover = fetch_steam_capsule(item["canonical_title"])
     if steam_cover.get("status") == "ok":

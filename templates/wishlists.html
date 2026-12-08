@@ -10,6 +10,11 @@
   <div class="head-actions">
     <a class="button" href="/wishlists/new" data-add-modal>Add item</a>
     <a class="button secondary" href="/wishlists/add-titles" data-add-modal>Bulk add</a>
+    {% if steam_enabled %}
+      <form class="inline-form" method="post" action="/wishlists/sync-steam">
+        <button class="button secondary" type="submit">Sync Steam</button>
+      </form>
+    {% endif %}
     {% include "_capsule_text_toggle.html" %}
     {% include "_capsule_columns.html" %}
     <div class="filters">
@@ -20,6 +25,12 @@
 
 {% set bulk_variant = "wishlist" %}
 {% include "_bulk_bar.html" %}
+
+{% if steam_error %}
+  <div class="alert" role="alert">{{ steam_error }}</div>
+{% elif steam_notice %}
+  <div class="alert is-success" role="status">{{ steam_notice }}</div>
+{% endif %}
 
 <div data-results>
 {% for group in wishlist_groups %}

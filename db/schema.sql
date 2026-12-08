@@ -111,6 +111,7 @@ CREATE TABLE wishlist_items (
     raw_title      TEXT NOT NULL,
     platform_label TEXT NOT NULL,
     source_row     INTEGER NOT NULL,
+    steam_app_id   INTEGER,
     UNIQUE (raw_title, platform_label)
 );
 
@@ -170,6 +171,7 @@ CREATE INDEX idx_purchases_game_id ON purchases(game_id);
 CREATE INDEX idx_purchases_purchased_on ON purchases(purchased_on);
 CREATE INDEX idx_purchases_store_id ON purchases(store_id);
 CREATE INDEX idx_wishlist_items_game_id ON wishlist_items(game_id);
+CREATE UNIQUE INDEX idx_wishlist_items_steam_app ON wishlist_items(steam_app_id) WHERE steam_app_id IS NOT NULL;
 
 CREATE VIEW v_game_catalog AS
 SELECT

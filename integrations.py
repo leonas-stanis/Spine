@@ -21,6 +21,9 @@ load_env()
 SGDB_BASE_URL = "https://www.steamgriddb.com/api/v2"
 STEAM_BASE_URL = "https://store.steampowered.com/api"
 STEAM_ASSET_BASE_URL = "https://shared.cloudflare.steamstatic.com/store_item_assets"
+STEAM_WISHLIST_URL = "https://api.steampowered.com/IWishlistService/GetWishlist/v1/"
+STEAM_STORE_ITEMS_URL = "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/"
+STEAM_PROFILE_URL = "https://steamcommunity.com/id"
 IGDB_BASE_URL = "https://api.igdb.com/v4"
 TWITCH_TOKEN_URL = "https://id.twitch.tv/oauth2/token"
 IGDB_IMAGE_BASE_URL = "https://images.igdb.com/igdb/image/upload"
@@ -459,6 +462,127 @@ def fetch_steam_capsule(title: str) -> dict[str, Any]:
     return _cached(
         ("steam-capsule", title),
         lambda: _safe(lambda: _fetch_steam_capsule(title)),
+    )
+
+
+def _get_text(url: str, service: str = "Steam") -> str:
+    request = urllib.request.Request(
+        url,
+        headers={"User-Agent": USER_AGENT, "Accept": "text/xml,text/html"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=15) as response:
+            return response.read().decode("utf-8", "replace")
+    except urllib.error.HTTPError as exc:
+        raise IntegrationError(f"{service} request failed with HTTP {exc.code}.") from exc
+    except urllib.error.URLError as exc:
+        raise IntegrationError(f"Could not reach {service}.") from exc
+
+
+def _steam_id64(value: str) -> str:
+    steam_id = (value or "").strip()
+    if steam_id.isdigit() and len(steam_id) == 17:
+        return steam_id
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", steam_id):
+        raise IntegrationError(
+            "STEAM_ID must be a 17-digit SteamID64 or a custom profile name."
+        )
+    page = _get_text(f"{STEAM_PROFILE_URL}/{urllib.parse.quote(steam_id, safe='')}/?xml=1")
+    match = re.search(r"<steamID64>(\d+)</steamID64>", page)
+    if not match:
+        raise IntegrationError("Steam could not resolve that profile name.")
+    return match.group(1)
+
+
+def fetch_steam_wishlist(steam_id: str) -> dict[str, Any]:
+    resolved_id = _steam_id64(steam_id)
+    payload = _get_json(
+        f"{STEAM_WISHLIST_URL}?steamid={urllib.parse.quote(resolved_id, safe='')}",
+        service="Steam",
+    )
+    raw_items = (payload.get("response") or {}).get("items") or []
+    items: list[dict[str, int]] = []
+    for item in raw_items:
+        try:
+            appid = int(item.get("appid"))
+        except (TypeError, ValueError):
+            continue
+        items.append(
+            {
+                "appid": appid,
+                "priority": int(item.get("priority") or 0),
+                "date_added": int(item.get("date_added") or 0),
+            }
+        )
+    return {"status": "ok", "steam_id": resolved_id, "items": items}
+
+
+def fetch_steam_store_items(appids: list[int]) -> dict[str, Any]:
+    unique = sorted({int(appid) for appid in appids})
+    items: dict[int, dict[str, str]] = {}
+    for start in range(0, len(unique), 100):
+        chunk = unique[start : start + 100]
+        input_json = {
+            "ids": [{"appid": appid} for appid in chunk],
+            "context": {
+                "language": "english",
+                "country_code": "US",
+                "steam_realm": 1,
+            },
+            "data_request": {},
+        }
+        url = (
+            f"{STEAM_STORE_ITEMS_URL}?input_json="
+            f"{urllib.parse.quote(json.dumps(input_json), safe='')}"
+        )
+        payload = _get_json(url, service="Steam")
+        for item in (payload.get("response") or {}).get("store_items") or []:
+            try:
+                appid = int(item.get("appid"))
+            except (TypeError, ValueError):
+                continue
+            name = str(item.get("name") or "").strip()
+            if appid and name:
+                items[appid] = {
+                    "name": name,
+                    "type": str(item.get("type") or "game"),
+                }
+    return {"status": "ok", "items": items}
+
+
+def _fetch_steam_capsule_by_appid(app_id: int) -> dict[str, Any]:
+    assets = [
+        ("library_600x900.jpg", 600, 900),
+        ("library_600x900_2x.jpg", 1200, 1800),
+        ("header.jpg", 460, 215),
+    ]
+    for asset, width, height in assets:
+        url = f"{STEAM_ASSET_BASE_URL}/steam/apps/{app_id}/{asset}"
+        if not _url_is_image(url):
+            continue
+        return {
+            "status": "ok",
+            "url": url,
+            "thumb": url,
+            "width": width,
+            "height": height,
+            "score": 0,
+            "author": "",
+            "game_name": "",
+            "game_id": None,
+            "steam_app_id": app_id,
+            "source": "steam",
+        }
+    return {
+        "status": "not-found",
+        "message": "No Steam capsule art is available for this app.",
+    }
+
+
+def fetch_steam_capsule_by_appid(app_id: int) -> dict[str, Any]:
+    return _cached(
+        ("steam-capsule-app", str(app_id)),
+        lambda: _safe(lambda: _fetch_steam_capsule_by_appid(app_id)),
     )
 
 

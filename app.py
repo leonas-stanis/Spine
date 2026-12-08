@@ -83,6 +83,7 @@ from views_wishlists import (
     wishlists_edit,
     wishlists_move_to_cart,
     wishlists_new,
+    wishlists_sync_steam,
     wishlists_update,
 )
 
@@ -145,6 +146,7 @@ routes = [
     Route("/purchases/{purchase_id:int}/edit", purchases_update, methods=["POST"]),
     Route("/purchases/{purchase_id:int}/delete", purchases_delete, methods=["POST"]),
     Route("/wishlists", wishlists),
+    Route("/wishlists/sync-steam", wishlists_sync_steam, methods=["POST"]),
     Route("/wishlists/add-titles", wishlist_add_titles),
     Route("/wishlists/add-titles", wishlist_add_titles_post, methods=["POST"]),
     Route("/wishlists/new", wishlists_new),
