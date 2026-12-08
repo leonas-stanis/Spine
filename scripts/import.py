@@ -39,7 +39,7 @@ EXPECTED = {
     "backlog": 621,
     "completed": 22,
     "library_entries": 1092,
-    "library_items": 1090,
+    "library_items": 1091,
     "purchases": 834,
     "wishlist": 75,
     "cart": 0,

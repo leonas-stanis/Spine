@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Split games that were merged with their remastered edition.
+"""Split games that were merged with a later edition.
 
-Older title normalization stripped "remastered"/"remaster", so an original and
-its remaster shared one games row and therefore one cover. The current identity
-rules keep the remaster token, so this one-off migration splits the existing
-rows. Unrelated manual merges are left alone, and cover art is copied to the new
-row so each edition can be changed independently afterwards.
+Older title normalization stripped marks such as "remastered" or "definitive
+edition", so an original and its later edition shared one games row and
+therefore one cover. The current identity rules keep those tokens, so this
+one-off migration splits the existing rows. Unrelated manual merges are left
+alone, and cover art is copied to the new row so each edition can be changed
+independently afterwards.
 """
 
 from __future__ import annotations
@@ -24,7 +25,7 @@ from database import resolve_title
 from game_titles import clean_title, identity_key, make_sort_title
 
 MANAGED_SOURCES = {"backlog", "completed"}
-REMASTER_SUFFIX = " remastered"
+SPLIT_SUFFIXES = (" remastered", " definitive edition")
 
 
 def display_score(title: str, source: str) -> int:
@@ -96,7 +97,7 @@ def collect_entries(connection: sqlite3.Connection, game_id: int) -> list[tuple[
     return entries
 
 
-def split_remaster(
+def split_edition(
     connection: sqlite3.Connection,
     game: sqlite3.Row,
     entries: list[tuple[str, str]],
@@ -113,20 +114,35 @@ def split_remaster(
         return None
 
     keys = list(grouped)
-    remaster_key = next((key for key in keys if key.endswith(REMASTER_SUFFIX)), None)
-    if not remaster_key:
+    edition_key = next(
+        (
+            key
+            for key in keys
+            if any(
+                key.endswith(suffix) and key[: -len(suffix)].strip() in grouped
+                for suffix in SPLIT_SUFFIXES
+            )
+        ),
+        None,
+    )
+    if not edition_key:
         return None
-    base_key = remaster_key[: -len(REMASTER_SUFFIX)].strip()
+    suffix = next(suffix for suffix in SPLIT_SUFFIXES if edition_key.endswith(suffix))
+    base_key = edition_key[: -len(suffix)].strip()
     if base_key not in grouped:
         return None
 
     base_entries = grouped[base_key]
-    remaster_entries = grouped[remaster_key]
+    edition_entries = grouped[edition_key]
     base_managed = any(source in MANAGED_SOURCES for _, source in base_entries)
-    remaster_managed = any(source in MANAGED_SOURCES for _, source in remaster_entries)
+    edition_managed = any(source in MANAGED_SOURCES for _, source in edition_entries)
 
     kept_key = old_key if old_key in grouped else base_key
-    new_key = remaster_key if kept_key == base_key else base_key
+    new_key = edition_key if kept_key == base_key else base_key
+    if connection.execute(
+        "SELECT 1 FROM games WHERE identity_key = ?", (new_key,)
+    ).fetchone():
+        return None
     kept_entries = grouped[kept_key]
     new_entries = grouped[new_key]
     kept_id = game_id
@@ -138,8 +154,8 @@ def split_remaster(
         game["time_to_beat_minutes"],
         game["play_device_id"],
     )
-    kept_managed = base_managed if kept_key == base_key else remaster_managed
-    new_managed = remaster_managed if new_key == remaster_key else base_managed
+    kept_managed = base_managed if kept_key == base_key else edition_managed
+    new_managed = edition_managed if new_key == edition_key else base_managed
 
     new_canonical = choose_canonical(new_entries)
     cursor = connection.execute(
@@ -245,6 +261,9 @@ def split_remaster(
             (new_id, kept_id),
         )
 
+    restore_missing_library_items(connection, targets)
+    ensure_steam_library_platforms(connection, targets)
+
     connection.execute(
         """
         INSERT INTO game_covers
@@ -261,6 +280,71 @@ def split_remaster(
     return f"{game['canonical_title']!r} -> {kept_canonical!r} + {new_canonical!r}"
 
 
+def restore_missing_library_items(
+    connection: sqlite3.Connection,
+    targets: dict[str, int],
+) -> None:
+    placeholders = ",".join("?" for _ in targets)
+    for row in connection.execute(
+        f"SELECT game_id, raw_title, source FROM title_aliases "
+        f"WHERE game_id IN ({placeholders})",
+        tuple(targets.values()),
+    ).fetchall():
+        source = row["source"] or ""
+        if not source.startswith("library:"):
+            continue
+        key = resolved_key(row["raw_title"], source)
+        target_id = targets.get(key)
+        if target_id is None:
+            continue
+        collection = source[len("library:") :]
+        collection_row = connection.execute(
+            "SELECT id FROM library_collections WHERE name = ?", (collection,)
+        ).fetchone()
+        if not collection_row:
+            continue
+        exists = connection.execute(
+            "SELECT 1 FROM library_items WHERE game_id = ? AND collection_id = ?",
+            (target_id, collection_row["id"]),
+        ).fetchone()
+        if exists:
+            continue
+        connection.execute(
+            """
+            INSERT INTO library_items (game_id, collection_id, raw_title, source_row)
+            VALUES (?, ?, ?, NULL)
+            """,
+            (target_id, collection_row["id"], row["raw_title"]),
+        )
+
+
+def ensure_steam_library_platforms(
+    connection: sqlite3.Connection,
+    targets: dict[str, int],
+) -> None:
+    steam_row = connection.execute(
+        "SELECT id FROM platforms WHERE lower(name) = 'steam' ORDER BY id LIMIT 1"
+    ).fetchone()
+    if not steam_row:
+        return
+    for target_id in set(targets.values()):
+        in_steam_library = connection.execute(
+            """
+            SELECT 1 FROM library_items li
+            JOIN library_collections lc ON lc.id = li.collection_id
+            WHERE li.game_id = ? AND lc.name = 'PC - Steam'
+            LIMIT 1
+            """,
+            (target_id,),
+        ).fetchone()
+        if not in_steam_library:
+            continue
+        connection.execute(
+            "INSERT OR IGNORE INTO game_platforms (game_id, platform_id) VALUES (?, ?)",
+            (target_id, steam_row["id"]),
+        )
+
+
 def update_single_key(connection: sqlite3.Connection, game: sqlite3.Row) -> str | None:
     entries = collect_entries(connection, int(game["id"]))
     keys = {resolved_key(title, source) for title, source in entries}
@@ -269,6 +353,11 @@ def update_single_key(connection: sqlite3.Connection, game: sqlite3.Row) -> str 
         return None
     key = next(iter(keys))
     if key == game["identity_key"]:
+        return None
+    if connection.execute(
+        "SELECT 1 FROM games WHERE identity_key = ? AND id <> ?",
+        (key, game["id"]),
+    ).fetchone():
         return None
     connection.execute(
         "UPDATE games SET identity_key = ?, updated_at = datetime('now') WHERE id = ?",
@@ -299,7 +388,7 @@ def main() -> int:
             "SELECT * FROM games ORDER BY id"
         ).fetchall():
             entries = collect_entries(connection, int(game["id"]))
-            result = split_remaster(connection, game, entries)
+            result = split_edition(connection, game, entries)
             if result is None:
                 result = update_single_key(connection, game)
             if result:

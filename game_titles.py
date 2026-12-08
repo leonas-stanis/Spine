@@ -31,7 +31,6 @@ EDITION_PHRASES = [
     "game of the year edition",
     "goty edition",
     "ultimate edition",
-    "definitive edition",
     "complete edition",
     "special edition",
     "deluxe edition",
