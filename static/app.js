@@ -1815,6 +1815,82 @@
     }
   }
 
+  document.addEventListener("click", async (event) => {
+    const button = event.target.closest("[data-hltb-fetch]");
+    if (!button) return;
+    event.preventDefault();
+    const form = button.closest("form");
+    const input = form
+      ? form.querySelector('input[name="time_to_beat"]')
+      : null;
+    const status = form ? form.querySelector("[data-hltb-status]") : null;
+    if (!input || !status) return;
+
+    const originalLabel = button.textContent;
+    button.disabled = true;
+    button.textContent = "Searching...";
+    status.textContent = "Searching HowLongToBeat...";
+
+    try {
+      const response = await fetch(button.dataset.hltbUrl, {
+        headers: { "X-Requested-With": "XMLHttpRequest" },
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok || !data) throw new Error("bad response");
+      if (data.status !== "ok") {
+        status.textContent = data.message || "No HowLongToBeat match found.";
+        return;
+      }
+
+      if (data.suggested_value) input.value = data.suggested_value;
+      status.textContent = "";
+      const label = document.createElement("span");
+      label.append("HLTB: ");
+      if (data.url) {
+        const link = document.createElement("a");
+        link.href = data.url;
+        link.target = "_blank";
+        link.rel = "noopener";
+        link.textContent = data.name || "match";
+        label.append(link);
+      } else {
+        label.append(data.name || "match");
+      }
+      label.append(" - ");
+      status.append(label);
+
+      if (!Array.isArray(data.options) || data.options.length === 0) {
+        status.append(data.message || "No completion times found.");
+        return;
+      }
+      const options = document.createElement("div");
+      options.className = "hltb-options";
+      for (const option of data.options) {
+        const choice = document.createElement("button");
+        choice.type = "button";
+        choice.className = "hltb-option";
+        choice.textContent = `${option.label} ${option.value}`;
+        if (option.value === input.value) choice.classList.add("is-active");
+        choice.addEventListener("click", () => {
+          input.value = option.value;
+          input.dispatchEvent(new Event("input", { bubbles: true }));
+          options
+            .querySelectorAll(".hltb-option")
+            .forEach((item) =>
+              item.classList.toggle("is-active", item === choice)
+            );
+        });
+        options.append(choice);
+      }
+      status.append(options);
+    } catch (error) {
+      status.textContent = "Could not reach HowLongToBeat.";
+    } finally {
+      button.disabled = false;
+      button.textContent = originalLabel;
+    }
+  });
+
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (!reduceMotion && "IntersectionObserver" in window) {
     const rowObserver = new IntersectionObserver(

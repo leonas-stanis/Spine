@@ -12,6 +12,7 @@ A personal game collection, backlog, and purchase tracker. Single-user, SQLite-b
 - Libraries with collections, Purchases with spending statistics, Wishlists, and a Cart with a budget and checkout flow.
 - Cover art from SteamGridDB, Steam, or IGDB; descriptions from Steam with a Wikipedia fallback.
 - Steam wishlist sync (no Steam API key required).
+- Time-to-beat lookup from HowLongToBeat in the game modal.
 - Installable PWA with Android/iOS icons, standalone display, and an offline fallback page.
 - Responsive mobile layout, including capsule columns controlled by a slider.
 - Self-hosted Nerd Font typography (Caskaydia Cove NF, Latin subset).
@@ -123,6 +124,10 @@ The sync:
 - Loads synced covers from the exact Steam app id when the cover is requested.
 
 The sync is idempotent; running it repeatedly is safe.
+
+### HowLongToBeat
+
+Open a game's detail modal, and use **Fetch HLTB** next to **Time to beat**. It searches HowLongToBeat for the canonical title, fills the main story time, and offers main story, main + extra, completionist, and all-styles options as clickable values. Save the form to store the chosen time. No API key is needed, but the Pi needs internet access to reach HowLongToBeat; lookups time out after 20 seconds.
 
 ## PWA and mobile
 
@@ -291,4 +296,4 @@ There is no authentication in the app. Keep it on your tailnet behind `tailscale
 
 ## Credits
 
-Cover art and metadata from SteamGridDB, Steam, IGDB, and Wikipedia. Built with Starlette, Uvicorn, Jinja, and SQLite. Typography: Caskaydia Cove Nerd Font (SIL OFL 1.1), subset for the web.
+Cover art and metadata from SteamGridDB, Steam, IGDB, and Wikipedia; completion times from HowLongToBeat. Built with Starlette, Uvicorn, Jinja, and SQLite. Typography: Caskaydia Cove Nerd Font (SIL OFL 1.1), subset for the web.

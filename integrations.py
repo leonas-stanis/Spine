@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import html
 import json
 import os
@@ -13,8 +14,10 @@ from concurrent.futures import ThreadPoolExecutor
 from difflib import SequenceMatcher
 from typing import Any
 
+from howlongtobeatpy import HowLongToBeat
+
 from env import load_env
-from game_titles import identity_key
+from game_titles import format_minutes, identity_key
 
 load_env()
 
@@ -584,6 +587,81 @@ def fetch_steam_capsule_by_appid(app_id: int) -> dict[str, Any]:
         ("steam-capsule-app", str(app_id)),
         lambda: _safe(lambda: _fetch_steam_capsule_by_appid(app_id)),
     )
+
+
+_hltb_cache: dict[str, dict[str, Any]] = {}
+
+
+def _hltb_minutes(value: Any) -> int | None:
+    try:
+        hours = float(value)
+    except (TypeError, ValueError):
+        return None
+    if hours <= 0:
+        return None
+    return max(1, int(round(hours * 60)))
+
+
+async def fetch_hltb_times(title: str) -> dict[str, Any]:
+    query = (title or "").strip()
+    if not query:
+        return {"status": "error", "message": "This game has no title to search."}
+    cache_key = query.lower()
+    cached = _hltb_cache.get(cache_key)
+    if cached is not None:
+        return cached
+
+    try:
+        results = await asyncio.wait_for(
+            HowLongToBeat().async_search(query), timeout=20
+        )
+    except asyncio.TimeoutError:
+        return {
+            "status": "error",
+            "message": "HowLongToBeat took too long to respond.",
+        }
+    except Exception:
+        return {
+            "status": "error",
+            "message": "Could not reach HowLongToBeat.",
+        }
+
+    if not results:
+        return {"status": "not-found", "message": "No HowLongToBeat match found."}
+
+    best = max(results, key=lambda item: getattr(item, "similarity", 0) or 0)
+    options: list[dict[str, Any]] = []
+    seen: set[int] = set()
+    for label, value in (
+        ("Main story", getattr(best, "main_story", None)),
+        ("Main + extra", getattr(best, "main_extra", None)),
+        ("Completionist", getattr(best, "completionist", None)),
+        ("All styles", getattr(best, "all_styles", None)),
+    ):
+        minutes = _hltb_minutes(value)
+        if minutes is None or minutes in seen:
+            continue
+        seen.add(minutes)
+        options.append(
+            {"label": label, "minutes": minutes, "value": format_minutes(minutes)}
+        )
+
+    game_id = getattr(best, "game_id", None)
+    payload = {
+        "status": "ok",
+        "name": getattr(best, "game_name", query),
+        "game_id": game_id,
+        "similarity": round(float(getattr(best, "similarity", 0) or 0), 3),
+        "url": f"https://howlongtobeat.com/game/{game_id}" if game_id else "",
+        "options": options,
+        "suggested_value": options[0]["value"] if options else None,
+    }
+    if not options:
+        payload["message"] = "HowLongToBeat has no completion times for this game."
+    if len(_hltb_cache) > 256:
+        _hltb_cache.clear()
+    _hltb_cache[cache_key] = payload
+    return payload
 
 
 def _igdb_access_token(client_id: str, client_secret: str) -> str:

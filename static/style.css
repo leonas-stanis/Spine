@@ -782,6 +782,45 @@ td.chip-cell {
   font-size: 0.8rem;
 }
 
+.hltb-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.hltb-row input {
+  flex: 1 1 140px;
+}
+
+.hltb-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.hltb-option {
+  min-height: 0;
+  padding: 4px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.hltb-option:hover,
+.hltb-option.is-active {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.hltb-option.is-active {
+  background: var(--accent-soft);
+}
+
 .form-actions {
   display: flex;
   align-items: center;

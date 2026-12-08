@@ -8,18 +8,19 @@ from starlette.responses import JSONResponse, RedirectResponse
 
 from config import STATUS_LABELS, templates
 from database import db, get_game, get_or_create_play_device, set_game_platforms
-from game_titles import clean_title, identity_key, make_sort_title
+from game_titles import format_minutes, clean_title, identity_key, make_sort_title
 from integrations import (
     fetch_description,
     fetch_game_grid_options,
     fetch_grid,
     fetch_grid_options,
+    fetch_hltb_times,
     fetch_igdb_cover,
     fetch_sgdb_games,
     fetch_steam_capsule,
     get_game_media,
 )
-from validation import FormError
+from validation import FormError, parse_optional_duration
 from web import safe_return_to
 
 
@@ -128,10 +129,17 @@ def _game_detail_context(
         candidate = parts.path + (f"?{parts.query}" if parts.query else "")
         return_to = safe_return_to(candidate, return_to)
 
+    time_to_beat_value = ""
+    if form_values is not None and "time_to_beat" in form_values:
+        time_to_beat_value = form_values.get("time_to_beat", "")
+    elif game["time_to_beat_minutes"] is not None:
+        time_to_beat_value = format_minutes(game["time_to_beat_minutes"])
+
     return {
         "request": request,
         "active_tab": active_tab,
         "game": game,
+        "time_to_beat_value": time_to_beat_value,
         "collections": collections,
         "library_item": library_item,
         "collection_options": collection_options,
@@ -160,6 +168,15 @@ def game_detail(request: Request):
         else "game_detail.html",
         context,
     )
+
+
+async def game_hltb(request: Request):
+    game_id = request.path_params["game_id"]
+    with db() as connection:
+        game = get_game(connection, game_id)
+        if not game:
+            raise HTTPException(status_code=404)
+    return JSONResponse(await fetch_hltb_times(game["canonical_title"]))
 
 
 def _valid_cover_url(value: str) -> bool:
@@ -424,6 +441,7 @@ async def game_details_update(request: Request):
             raise FormError("Enter a title.")
         if not key:
             raise FormError("That title cannot be used.")
+        time_to_beat = parse_optional_duration(data.get("time_to_beat", ""))
 
         with db(write=True) as connection:
             game = get_game(connection, game_id)
@@ -443,7 +461,7 @@ async def game_details_update(request: Request):
                 UPDATE games
                 SET identity_key = ?, canonical_title = ?, sort_title = ?,
                     status = ?, status_source = ?, list_name = ?, play_device_id = ?,
-                    note = ?, updated_at = datetime('now')
+                    time_to_beat_minutes = ?, note = ?, updated_at = datetime('now')
                 WHERE id = ?
                 """,
                 (
@@ -454,6 +472,7 @@ async def game_details_update(request: Request):
                     list_name,
                     list_name,
                     play_device_id,
+                    time_to_beat,
                     (data.get("note") or "").strip() or None,
                     game_id,
                 ),

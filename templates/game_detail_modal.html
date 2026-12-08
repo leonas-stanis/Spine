@@ -72,6 +72,26 @@
       </div>
 
       <div class="field">
+        <label for="detail-time">Time to beat</label>
+        <div class="hltb-row">
+          <input
+            id="detail-time"
+            type="text"
+            name="time_to_beat"
+            value="{{ time_to_beat_value }}"
+            placeholder="13:00"
+          >
+          <button
+            type="button"
+            class="button secondary"
+            data-hltb-fetch
+            data-hltb-url="/games/{{ game['id'] }}/hltb"
+          >Fetch HLTB</button>
+        </div>
+        <div class="field-help" data-hltb-status aria-live="polite">Hours:minutes. Fetch pulls the main story time from HowLongToBeat.</div>
+      </div>
+
+      <div class="field">
         <label for="detail-note">Note / review</label>
         <textarea
           id="detail-note"
