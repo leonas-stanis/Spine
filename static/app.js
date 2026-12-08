@@ -1303,16 +1303,79 @@
     if (status) status.textContent = message;
   }
 
-  async function loadGridOptions(picker, query) {
+  function gridGameYear(value) {
+    const timestamp = Number(value);
+    if (!timestamp) return "";
+    const date = new Date(timestamp * 1000);
+    if (Number.isNaN(date.getTime())) return "";
+    return String(date.getFullYear());
+  }
+
+  async function searchGridGames(picker, query) {
     const base =
       picker.dataset.gridBase || `/games/${picker.dataset.gridGameId}`;
     const results = picker.querySelector("[data-grid-results]");
     if (!base || !results) return;
     results.innerHTML = "";
-    setGridStatus(picker, "Loading…");
+    results.classList.add("is-games");
+    setGridStatus(picker, "Searching SteamGridDB…");
     try {
       const response = await fetch(
-        `${base}/grids?q=${encodeURIComponent(query || "")}`
+        `${base}/sgdb-games?q=${encodeURIComponent(query || "")}`
+      );
+      const data = await response.json();
+      if (!response.ok || data.status !== "ok") {
+        setGridStatus(picker, data.message || "Could not search SteamGridDB.");
+        return;
+      }
+      const games = data.games || [];
+      if (!games.length) {
+        setGridStatus(picker, "No matching game was found on SteamGridDB.");
+        return;
+      }
+      if (games.length === 1) {
+        loadGridOptions(picker, games[0].id, games[0].name);
+        return;
+      }
+      setGridStatus(picker, `${games.length} matching games — choose one.`);
+      for (const game of games) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "grid-game-choice";
+        button.dataset.gridGameChoice = "";
+        button.dataset.gridGameChoiceId = game.id;
+        button.dataset.gridGameChoiceName = game.name || "";
+        const name = document.createElement("span");
+        name.className = "grid-game-name";
+        name.textContent = game.name || `Game ${game.id}`;
+        const meta = document.createElement("span");
+        meta.className = "grid-game-meta";
+        const details = [];
+        const year = gridGameYear(game.release_date);
+        if (year) details.push(year);
+        if (Array.isArray(game.types) && game.types.length) {
+          details.push(game.types.join(", "));
+        }
+        meta.textContent = details.join(" · ");
+        button.append(name, meta);
+        results.append(button);
+      }
+    } catch (error) {
+      setGridStatus(picker, "Could not search SteamGridDB.");
+    }
+  }
+
+  async function loadGridOptions(picker, gameId, gameName) {
+    const base =
+      picker.dataset.gridBase || `/games/${picker.dataset.gridGameId}`;
+    const results = picker.querySelector("[data-grid-results]");
+    if (!base || !results) return;
+    results.innerHTML = "";
+    results.classList.remove("is-games");
+    setGridStatus(picker, "Loading grids…");
+    try {
+      const response = await fetch(
+        `${base}/grids?sgdb_game_id=${encodeURIComponent(gameId)}`
       );
       const data = await response.json();
       if (!response.ok || data.status !== "ok") {
@@ -1329,7 +1392,9 @@
       const currentSrc = currentImage ? currentImage.getAttribute("src") : "";
       setGridStatus(
         picker,
-        `${data.grids.length} grids for ${data.game_name}`
+        `${data.grids.length} grids for ${
+          data.game_name || gameName || "this game"
+        } — search again to pick another game.`
       );
       for (const grid of data.grids) {
         const button = document.createElement("button");
@@ -1527,7 +1592,7 @@
     artModal.showModal();
     setArtMode(mode);
     if (mode === "sgdb" && picker) {
-      loadGridOptions(picker, title || "");
+      searchGridGames(picker, title || "");
     }
   }
 
@@ -1558,7 +1623,7 @@
       if (!picker.hidden && !picker.dataset.loaded) {
         picker.dataset.loaded = "1";
         const query = picker.querySelector("[data-grid-query]");
-        loadGridOptions(picker, query ? query.value : "");
+        searchGridGames(picker, query ? query.value : "");
       }
       return;
     }
@@ -1568,7 +1633,20 @@
       const picker = search.closest("[data-grid-picker]");
       if (!picker) return;
       const query = picker.querySelector("[data-grid-query]");
-      loadGridOptions(picker, query ? query.value : "");
+      searchGridGames(picker, query ? query.value : "");
+      return;
+    }
+
+    const gameChoice = event.target.closest("[data-grid-game-choice]");
+    if (gameChoice) {
+      const picker = gameChoice.closest("[data-grid-picker]");
+      if (picker) {
+        loadGridOptions(
+          picker,
+          gameChoice.dataset.gridGameChoiceId,
+          gameChoice.dataset.gridGameChoiceName
+        );
+      }
       return;
     }
 
@@ -1584,7 +1662,7 @@
     if (!query) return;
     event.preventDefault();
     const picker = query.closest("[data-grid-picker]");
-    if (picker) loadGridOptions(picker, query.value);
+    if (picker) searchGridGames(picker, query.value);
   });
 
   let coverObserver = null;

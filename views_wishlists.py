@@ -10,9 +10,11 @@ from config import PLATFORM_OPTIONS, templates
 from database import cleanup_game_if_orphan, db, get_wishlist_item, save_wishlist
 from forms import wishlist_add_titles_form_context, wishlist_form_context
 from integrations import (
+    fetch_game_grid_options,
     fetch_grid,
     fetch_grid_options,
     fetch_igdb_cover,
+    fetch_sgdb_games,
     fetch_steam_capsule,
 )
 from validation import FormError
@@ -188,8 +190,25 @@ def wishlist_grids(request: Request):
         item = _wishlist_title(connection, wishlist_id)
     if not item:
         raise HTTPException(status_code=404)
+    sgdb_game_id = request.query_params.get("sgdb_game_id", "").strip()
+    if sgdb_game_id:
+        try:
+            selected_id = int(sgdb_game_id)
+        except ValueError as exc:
+            raise HTTPException(status_code=400) from exc
+        return JSONResponse(fetch_game_grid_options(selected_id))
     query = request.query_params.get("q", "").strip()
     return JSONResponse(fetch_grid_options(query or item["raw_title"]))
+
+
+def wishlist_sgdb_games(request: Request):
+    wishlist_id = request.path_params["wishlist_id"]
+    with db() as connection:
+        item = _wishlist_title(connection, wishlist_id)
+    if not item:
+        raise HTTPException(status_code=404)
+    query = request.query_params.get("q", "").strip()
+    return JSONResponse(fetch_sgdb_games(query or item["raw_title"]))
 
 
 async def wishlist_cover_save(request: Request):

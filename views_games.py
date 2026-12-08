@@ -11,9 +11,11 @@ from database import db, get_game, get_or_create_play_device, set_game_platforms
 from game_titles import clean_title, identity_key, make_sort_title
 from integrations import (
     fetch_description,
+    fetch_game_grid_options,
     fetch_grid,
     fetch_grid_options,
     fetch_igdb_cover,
+    fetch_sgdb_games,
     fetch_steam_capsule,
     get_game_media,
 )
@@ -331,8 +333,25 @@ def game_grids(request: Request):
         game = get_game(connection, game_id)
     if not game:
         raise HTTPException(status_code=404)
+    sgdb_game_id = request.query_params.get("sgdb_game_id", "").strip()
+    if sgdb_game_id:
+        try:
+            selected_id = int(sgdb_game_id)
+        except ValueError as exc:
+            raise HTTPException(status_code=400) from exc
+        return JSONResponse(fetch_game_grid_options(selected_id))
     query = request.query_params.get("q", "").strip()
     return JSONResponse(fetch_grid_options(query or game["canonical_title"]))
+
+
+def game_sgdb_games(request: Request):
+    game_id = request.path_params["game_id"]
+    with db() as connection:
+        game = get_game(connection, game_id)
+    if not game:
+        raise HTTPException(status_code=404)
+    query = request.query_params.get("q", "").strip()
+    return JSONResponse(fetch_sgdb_games(query or game["canonical_title"]))
 
 
 async def game_cover_save(request: Request):

@@ -45,6 +45,7 @@ from views_games import (
     game_grids,
     game_igdb_cover,
     game_igdb_cover_save,
+    game_sgdb_games,
 )
 from views_libraries import (
     libraries,
@@ -75,6 +76,7 @@ from views_wishlists import (
     wishlist_grids,
     wishlist_igdb_cover,
     wishlist_igdb_cover_save,
+    wishlist_sgdb_games,
     wishlists,
     wishlists_create,
     wishlists_delete,
@@ -109,6 +111,7 @@ routes = [
     Route("/games/{game_id:int}/cover", game_cover),
     Route("/games/{game_id:int}/cover", game_cover_save, methods=["POST"]),
     Route("/games/{game_id:int}/grids", game_grids),
+    Route("/games/{game_id:int}/sgdb-games", game_sgdb_games),
     Route("/games/{game_id:int}/igdb-cover", game_igdb_cover),
     Route("/games/{game_id:int}/igdb-cover", game_igdb_cover_save, methods=["POST"]),
     Route("/bulk", bulk_action, methods=["POST"]),
@@ -140,6 +143,7 @@ routes = [
     Route("/wishlists/{wishlist_id:int}/cover", wishlist_cover),
     Route("/wishlists/{wishlist_id:int}/cover", wishlist_cover_save, methods=["POST"]),
     Route("/wishlists/{wishlist_id:int}/grids", wishlist_grids),
+    Route("/wishlists/{wishlist_id:int}/sgdb-games", wishlist_sgdb_games),
     Route("/wishlists/{wishlist_id:int}/igdb-cover", wishlist_igdb_cover),
     Route("/wishlists/{wishlist_id:int}/igdb-cover", wishlist_igdb_cover_save, methods=["POST"]),
     Route("/wishlists/{item_id:int}/edit", wishlists_edit),

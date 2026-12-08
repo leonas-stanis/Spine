@@ -234,6 +234,20 @@ def _fetch_grid(title: str, api_key: str) -> dict[str, Any]:
     return payload
 
 
+def _grid_options_payload(
+    game: dict[str, Any],
+    grids: list[dict[str, Any]],
+    fallback_title: str,
+) -> dict[str, Any]:
+    ranked = sorted(_portrait_grids(grids), key=_grid_rank, reverse=True)
+    return {
+        "status": "ok",
+        "game_name": game.get("name") or fallback_title,
+        "game_id": game.get("id"),
+        "grids": [_grid_payload(grid) for grid in ranked[:48]],
+    }
+
+
 def _fetch_grid_options(title: str, api_key: str) -> dict[str, Any]:
     game = _sgdb_game(title, api_key)
     if game is None:
@@ -247,13 +261,66 @@ def _fetch_grid_options(title: str, api_key: str) -> dict[str, Any]:
             "status": "not-found",
             "message": "No grids are available for this game.",
         }
-    ranked = sorted(_portrait_grids(grids), key=_grid_rank, reverse=True)
-    return {
-        "status": "ok",
-        "game_name": game.get("name") or title,
-        "game_id": game["id"],
-        "grids": [_grid_payload(grid) for grid in ranked[:48]],
-    }
+    return _grid_options_payload(game, grids, title)
+
+
+def _sgdb_game_info(game_id: int, api_key: str) -> dict[str, Any] | None:
+    payload = _get_json(
+        f"{SGDB_BASE_URL}/games/id/{game_id}",
+        {"Authorization": f"Bearer {api_key}"},
+        service="SteamGridDB",
+        allow_404=True,
+    )
+    if not payload or not payload.get("success"):
+        return None
+    data = payload.get("data")
+    return data if isinstance(data, dict) else None
+
+
+def _fetch_game_grid_options(game_id: int, api_key: str) -> dict[str, Any]:
+    game = _sgdb_game_info(game_id, api_key) or {"id": game_id, "name": ""}
+    grids = _sgdb_grids(game_id, api_key)
+    if not grids:
+        return {
+            "status": "not-found",
+            "message": "No grids are available for this game.",
+        }
+    return _grid_options_payload(game, grids, str(game.get("name") or ""))
+
+
+def _fetch_sgdb_games(title: str, api_key: str) -> dict[str, Any]:
+    search_url = (
+        f"{SGDB_BASE_URL}/search/autocomplete/"
+        f"{urllib.parse.quote(title, safe='')}"
+    )
+    search = _get_json(
+        search_url,
+        {"Authorization": f"Bearer {api_key}"},
+        service="SteamGridDB",
+    )
+    if not search.get("success"):
+        raise IntegrationError("SteamGridDB search failed.")
+
+    candidates = search.get("data") or []
+    matches = _ranked_matches(candidates, title)
+    if not matches:
+        matches = [candidate for candidate in candidates if candidate.get("id")][:8]
+    games = [
+        {
+            "id": game.get("id"),
+            "name": game.get("name") or "",
+            "release_date": game.get("release_date"),
+            "types": game.get("types") or [],
+        }
+        for game in matches[:12]
+        if game.get("id")
+    ]
+    if not games:
+        return {
+            "status": "not-found",
+            "message": "No matching game was found on SteamGridDB.",
+        }
+    return {"status": "ok", "games": games}
 
 
 def fetch_grid(title: str) -> dict[str, Any]:
@@ -285,6 +352,38 @@ def fetch_grid_options(title: str) -> dict[str, Any]:
     return _cached(
         ("grid-options", title),
         lambda: _safe(lambda: _fetch_grid_options(title, api_key)),
+    )
+
+
+def fetch_game_grid_options(game_id: int) -> dict[str, Any]:
+    api_key = (os.environ.get("STEAMGRIDDB_API_KEY") or "").strip()
+    if not api_key:
+        return {
+            "status": "missing-key",
+            "message": (
+                "Set the STEAMGRIDDB_API_KEY environment variable and restart "
+                "the app to load SteamGridDB artwork."
+            ),
+        }
+    return _cached(
+        ("grid-options-game", str(game_id)),
+        lambda: _safe(lambda: _fetch_game_grid_options(game_id, api_key)),
+    )
+
+
+def fetch_sgdb_games(title: str) -> dict[str, Any]:
+    api_key = (os.environ.get("STEAMGRIDDB_API_KEY") or "").strip()
+    if not api_key:
+        return {
+            "status": "missing-key",
+            "message": (
+                "Set the STEAMGRIDDB_API_KEY environment variable and restart "
+                "the app to load SteamGridDB artwork."
+            ),
+        }
+    return _cached(
+        ("sgdb-games", title),
+        lambda: _safe(lambda: _fetch_sgdb_games(title, api_key)),
     )
 
 

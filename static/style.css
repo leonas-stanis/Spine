@@ -2559,6 +2559,39 @@ html[data-wipe="down"] .page-wipe::after {
   overflow: auto;
 }
 
+.grid-picker-results.is-games {
+  grid-template-columns: 1fr;
+}
+
+.grid-game-choice {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.grid-game-choice:hover {
+  border-color: var(--accent);
+}
+
+.grid-game-name {
+  font-weight: 600;
+}
+
+.grid-game-meta {
+  color: var(--muted);
+  font-size: 0.85em;
+  white-space: nowrap;
+}
+
 .grid-choice {
   padding: 0;
   overflow: hidden;
