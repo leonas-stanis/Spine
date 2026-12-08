@@ -25,7 +25,7 @@ IGDB_BASE_URL = "https://api.igdb.com/v4"
 TWITCH_TOKEN_URL = "https://id.twitch.tv/oauth2/token"
 IGDB_IMAGE_BASE_URL = "https://images.igdb.com/igdb/image/upload"
 WIKIPEDIA_BASE_URL = "https://en.wikipedia.org"
-USER_AGENT = "GamesProjectAIV/0.1"
+USER_AGENT = "Spine/0.1"
 
 _cache: dict[tuple[str, str], dict[str, Any]] = {}
 _cache_lock = threading.Lock()

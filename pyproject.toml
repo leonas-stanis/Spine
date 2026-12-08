@@ -1,7 +1,7 @@
 [project]
-name = "funsies-games"
+name = "spine"
 version = "0.1.0"
-description = "Local read-only browser for the games SQLite catalog"
+description = "Personal game collection, backlog, and purchase tracker"
 requires-python = ">=3.10"
 dependencies = [
     "starlette>=0.40",

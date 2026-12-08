@@ -1,4 +1,8 @@
-Commands to use:
+# Spine
+
+A personal game collection, backlog, and purchase tracker.
+
+## Commands to use
 
 Git:
 git status
@@ -6,7 +10,7 @@ git add .
 git commit -m "Describe the change"
 git push
 
-Running the site:
+Running Spine:
 uv run app.py
 uv run --python 3.14 python -m uvicorn app:app --host 127.0.0.1 --port 3000
 http://127.0.0.1:3000

@@ -42,7 +42,7 @@ wheels = [
 ]
 
 [[package]]
-name = "funsies-games"
+name = "spine"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
