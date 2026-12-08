@@ -109,43 +109,112 @@ It expects `Backlog.csv`, `Completed.csv`, `Libraries.csv`, `Purchases.csv`, `Wi
 
 ## Integrations
 
-### Covers and descriptions
+All third-party requests happen server-side. API keys stay in `.env` and are never sent to the browser, and the app only sends the minimum data needed: game titles, Steam app ids, and your Steam id. Missing keys or network failures disable only the affected integration; the app keeps running. Changing a key or region requires a restart because `.env` is loaded at startup.
 
-- Covers: SteamGridDB first (when `STEAMGRIDDB_API_KEY` is set), then Steam CDN capsules, then IGDB (when `TWITCH_CLIENT_ID` and `TWITCH_CLIENT_SECRET` are set).
-- Descriptions: Steam when available, with Wikipedia as a fallback for non-Steam titles.
-- Missing keys do not stop the app; only the related integration is unavailable.
+| Integration | Credentials | Used for | Limits and caching |
+| --- | --- | --- | --- |
+| SteamGridDB | `STEAMGRIDDB_API_KEY` | Preferred cover art and the cover picker | Bearer key; results cached in memory and saved covers in SQLite |
+| Steam | None | Capsules, descriptions, wishlist sync, Steam prices | Keyless; 100 ids/request; 429 cooldown; TTL caches |
+| IGDB via Twitch | `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET` | Fallback covers | OAuth token cached; requests throttled to about 4/second |
+| Wikipedia | None | Fallback descriptions | Direct page lookup, then search |
+| HowLongToBeat | None | Time-to-beat lookup | `howlongtobeatpy`; 20-second timeout |
+| GG.deals | `GGDEALS_API_KEY` | Retail, keyshop, and historical-low prices | 100 ids/request; 100 records/minute and 1000/hour |
 
-### Steam wishlist sync
+### SteamGridDB
 
-Set `STEAM_ID` to a 17-digit SteamID64 or a custom profile name, and make the Steam wishlist public. Restart the app; a **Sync Steam** button appears on the Wishlists page.
+- Authenticates with `STEAMGRIDDB_API_KEY` as a Bearer token.
+- Title lookup uses `/search/autocomplete/{title}` and picks the best fuzzy title match.
+- Grids come from `/grids/game/{id}?types=static&nsfw=false&humor=false`, so only static, non-NSFW, non-humor images are considered.
+- Portrait grids are preferred: height greater than width, at least 400 px wide, and an aspect ratio between 1.2 and 1.8. They are ranked by score, upvotes, downvotes, then resolution.
+- The cover picker can search for a different SteamGridDB game and lists up to 48 portrait options.
+- Selected covers are stored in `game_covers` or `wishlist_covers`, so the integration is not called again for that item.
+- Results are also cached in memory per process. Clearing the cache requires a restart.
+- Without the key, SteamGridDB is skipped and the Steam/IGDB fallbacks are used.
 
-The sync:
+### Steam
 
-- Adds new Steam wishlist items and links them to existing games when titles match.
-- Matches existing manual Steam wishlist entries by title and stores their Steam app id.
-- Removes only items that have a stored Steam app id and are no longer on the wishlist. Manual entries and the Switch 2 list are left alone.
-- Refuses to remove anything when Steam returns an empty or private wishlist.
-- Uses Steam's official, keyless wishlist and store-browse endpoints in batches of 100, so large wishlists sync in a few seconds.
-- Loads synced covers from the exact Steam app id when the cover is requested.
+Steam is used for more than covers:
 
-The sync is idempotent; running it repeatedly is safe.
+- **Store search**: `/api/storesearch` resolves a title to a Steam app id.
+- **Descriptions**: `/api/appdetails?appids={id}&l=english&cc=US` supplies the short or detailed description, stripped of HTML. Steam is tried first; Wikipedia is the fallback.
+- **Title-based capsules**: store search resolves the app id, then the portrait capsule is tried from Steam's CDN: `library_600x900.jpg`, `library_600x900_2x.jpg`, then `header.jpg`. Each candidate is HEAD-checked before use.
+- **App-id capsules**: synced wishlist items skip the title search and try the app-id capsule directly.
+- **Wishlist**: `IWishlistService/GetWishlist/v1` returns app ids, priority, and date added. It is keyless but requires a public wishlist. Numeric 17-digit ids are used directly; custom profile names are resolved through `steamcommunity.com/id/{name}/?xml=1`.
+- **Names and prices**: `IStoreBrowseService/GetItems/v1` accepts up to 100 app ids per request. It supplies names for wishlist sync and, when purchase options are requested, `best_purchase_option.final_price_in_cents`. Prices are converted to a decimal amount and paired with the region's currency.
+
+Steam rate limiting is handled explicitly:
+
+- A `429` response starts a Steam-wide cooldown that honors `Retry-After` (60 seconds if absent). Cached data still works during the cooldown; uncached Steam calls return a clear "try again in N seconds" error.
+- Wishlist results are cached for 5 minutes, store-name lookups for 6 hours, and Steam prices for 1 minute. Repeated Sync Steam clicks and the Steam portion of price refreshes reuse those caches; GG.deals is still queried on each Refresh, subject to its limits.
+- Descriptions and capsules are cached in memory per process. This means a wishlist change made on Steam may take up to 5 minutes to appear after a successful sync.
+
+### IGDB via Twitch
+
+- Exchanges `TWITCH_CLIENT_ID` and `TWITCH_CLIENT_SECRET` for an OAuth client-credentials token. The token is cached until shortly before expiry.
+- Queries `POST /v4/games` with `search "{title}"; fields name,slug,cover.image_id; limit 5;`.
+- Requests are throttled to roughly 4 per second (`0.26s` spacing).
+- The best ranked match that has a cover is used; the image is requested at `t_cover_big_2x` with a `t_cover_big` thumbnail.
+- IGDB is a fallback after SteamGridDB and Steam, not the primary source.
+- Results are cached in memory per title.
+
+### Wikipedia
+
+- Tries `api/rest_v1/page/summary/{title}` first, rejecting disambiguation pages and articles whose description does not mention "game".
+- If that fails, searches for `"{title} video game"` (8 results), ranks titles, and tries the top five summaries.
+- HTML is stripped from the extract, and the article URL is returned alongside the description.
+- Used only when Steam has no usable description. Results are cached in memory per title.
 
 ### HowLongToBeat
 
-Open a game's detail modal, and use **Fetch HLTB** next to **Time to beat**. It searches HowLongToBeat for the canonical title, fills the main story time, and offers main story, main + extra, completionist, and all-styles options as clickable values. Save the form to store the chosen time. No API key is needed, but the Pi needs internet access to reach HowLongToBeat; lookups time out after 20 seconds.
+- Uses `howlongtobeatpy` and searches the canonical title asynchronously.
+- Picks the highest-similarity result and exposes main story, main + extra, completionist, and all-styles times.
+- Hours are converted to the nearest minute for storage; they are not rounded to whole hours.
+- Fetches time out after 20 seconds, and successful lookups are cached in memory.
+- No key is needed. The lookup is manual, from **Fetch HLTB** in the game modal.
+- HLTB is scraped by the library, so a markup change on the site can require a dependency update.
 
-### Wishlist prices (Steam + GG.deals)
+### GG.deals
 
-Only Steam-linked wishlist items can have prices, so run **Sync Steam** first. Then use **Refresh prices** on the Wishlists page.
+- Requires `GGDEALS_API_KEY`, generated in the GG.deals account settings. The API is free for personal use with attribution.
+- Calls `GET /v1/prices/by-steam-app-id/?ids=...&key=...&region=...` with at most 100 ids per request.
+- `GGDEALS_REGION` defaults to `eu`. Valid values are `au, be, br, ca, ch, de, dk, es, eu, fi, fr, gb, ie, it, nl, no, pl, se, us`. The same region selects the Steam country/currency used for the comparison.
+- Response fields used: `currentRetail`, `currentKeyshops`, `historicalRetail`, `historicalKeyshops`, and `currency`. A null entry means GG.deals has no listing for that app id.
+- Limits are 100 records per minute and 1000 per hour; every requested id counts against the limit. A `429` surfaces GG.deals' message and leaves existing cached prices intact.
+- Prices and timestamps are stored in `wishlist_prices`. Refreshes are manual, and the next refresh prioritizes items with no price or the oldest `fetched_at`.
+- Without the key, Refresh prices still fetches Steam prices. Existing cached GG.deals fields remain visible until overwritten, but no new GG.deals data or attribution is added.
+- Attribution is shown on the Wishlists page and in the wishlist item modal.
 
-- **Steam is checked on every refresh** using Steam's store-browse endpoint; no key is needed for this.
-- **GG.deals is optional.** Set `GGDEALS_API_KEY` to add official-retail, keyshop, and historical-low prices. `GGDEALS_REGION` is optional and defaults to `eu`; valid regions are `au, be, br, ca, ch, de, dk, es, eu, fi, fr, gb, ie, it, nl, no, pl, se, us`. It also selects the Steam country/currency for the comparison.
-- The capsule shows the lowest current price across Steam, GG.deals retail, and GG.deals keyshops. `ST` marks a Steam-best price, `KS` marks a keyshop-best price, and the badge links to the winning store.
-- Hovering shows every current source plus historical lows.
-- Clicking a wishlist capsule opens a **wishlist item modal** with the cover, platform, Steam app link, price breakdown, historical lows, last update, and edit/move-to-cart actions. Linked games also get an "Open game details" button.
-- Prices are cached in `wishlist_prices`; refresh is manual so page loads never hit the APIs.
-- Each refresh checks at most 100 IDs. GG.deals allows 100 records per minute and 1000 per hour, so with more than 100 Steam-linked items, wait a minute and refresh the next batch.
-- Steam and GG.deals attribution is shown on the Wishlists page and in the item modal.
+### Steam wishlist sync
+
+1. Resolve `STEAM_ID` (SteamID64 or custom profile name).
+2. Fetch the public wishlist from Steam (cached 5 minutes).
+3. Resolve names for the app ids in batches of 100 (cached 6 hours).
+4. Add new items, link matching games, and store the Steam app id on existing manual Steam entries.
+5. Remove only rows that have a Steam app id and are no longer present on the wishlist. Manual entries and the Switch 2 list are untouched.
+6. Refuse to remove anything if Steam returns an empty or private wishlist.
+
+The sync is idempotent and safe to repeat. Cover lookups use the exact Steam app id when one is stored.
+
+### Wishlist price flow
+
+1. Sync Steam so wishlist items have app ids.
+2. Refresh prices:
+   - Steam's batch store endpoint supplies the current Steam price.
+   - GG.deals supplies retail, keyshop, and historical lows when a key is configured.
+3. The lowest current comparable price is displayed on the capsule: Steam-best gets `ST`, keyshop-best gets `KS`, and retail-best has no marker.
+4. The wishlist item modal shows the full breakdown and links to the winning store.
+5. Moving an item to the cart copies that lowest cached price into the cart and opens the Cart page.
+
+Only the app ids and titles are sent to these services; collection status, notes, purchases, and the rest of the database stay local.
+
+### Caching, limits, and failure behavior
+
+- In-memory caches: SteamGridDB, IGDB, Steam capsules/descriptions, and HLTB results are cached per process. Steam wishlist (5 min), store names (6 h), and Steam prices (1 min) use TTL caches.
+- Database caches: `game_covers`, `wishlist_covers`, and `wishlist_prices` persist across restarts.
+- HTTP timeouts: general JSON requests use 12 seconds, Steam text/profile requests 15 seconds, GG.deals 15 seconds, and HowLongToBeat 20 seconds.
+- A missing key returns a `missing-key` result for that feature and is rendered as an inline message; it never prevents the app from starting.
+- Integration errors are reported inline on the relevant page or modal. A Steam `429` is reported with the cooldown time, a GG.deals `429` with its own message, and partial failures (for example, Steam succeeded but GG.deals failed) keep the successful data.
+- The browser never calls these APIs directly. Service-worker/offline behavior only affects static assets and the offline shell.
 
 ## PWA and mobile
 
@@ -303,6 +372,7 @@ csv/                 Source CSV exports (gitignored)
 - **No cover art or descriptions:** set `STEAMGRIDDB_API_KEY` and/or `TWITCH_CLIENT_ID` + `TWITCH_CLIENT_SECRET`, then restart.
 - **No Sync Steam button:** set `STEAM_ID` in `.env` and restart. Make sure the Steam wishlist is public and not empty.
 - **No wishlist prices:** run **Sync Steam** so items have Steam app ids, then **Refresh prices**. Steam prices work without a key; set `GGDEALS_API_KEY` for retail/keyshop comparisons. A `429` means the GG.deals 100-per-minute limit was reached; wait a minute and refresh the next batch.
+- **Steam 429:** Steam is rate limiting requests. Wait a minute and retry; wishlist results (5 min), names (6 h), and prices (1 min) are cached, and a 429 starts a 60-second (or `Retry-After`) cooldown so repeated clicks do not hammer Steam.
 - **Tailscale shows 502:** the app is not running. Check `systemctl status spine` and `journalctl -u spine -n 50`.
 - **HTTPS/certificate errors:** enable MagicDNS and HTTPS certificates in Tailscale, or use `tailscale serve --bg --http=80 3000`.
 - **Old PWA icon:** remove the home-screen shortcut, reload the site, and add it again.
