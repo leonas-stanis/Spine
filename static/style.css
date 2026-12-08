@@ -1,3 +1,27 @@
+@font-face {
+  font-family: "Caskaydia Cove NF";
+  src: url("/static/fonts/caskaydia-cove-nf-regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Caskaydia Cove NF";
+  src: url("/static/fonts/caskaydia-cove-nf-semibold.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Caskaydia Cove NF";
+  src: url("/static/fonts/caskaydia-cove-nf-bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   color-scheme: dark;
   --bg: #0d0609;
@@ -45,9 +69,11 @@ body {
     var(--bg);
   background-attachment: fixed;
   color: var(--text);
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: "Caskaydia Cove NF", ui-monospace, "Cascadia Code",
+    "SFMono-Regular", Consolas, "Liberation Mono", monospace;
   font-size: 15px;
-  line-height: 1.5;
+  line-height: 1.55;
+  font-variant-ligatures: none;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
@@ -2783,6 +2809,17 @@ html[data-wipe="down"] .page-wipe::after {
   .table-games th:nth-child(4),
   .table-games td:nth-child(4) {
     display: none;
+  }
+
+  .table-games th {
+    white-space: normal;
+    font-size: 0.66rem;
+    letter-spacing: 0.04em;
+  }
+
+  .table-games td {
+    padding: 10px;
+    font-size: 0.88rem;
   }
 
   .bulk-bar {

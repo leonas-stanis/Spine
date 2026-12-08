@@ -1,7 +1,14 @@
-const VERSION = "spine-v2";
+const VERSION = "spine-v4";
 const STATIC_CACHE = `${VERSION}-static`;
 const OFFLINE_URL = "/static/offline.html";
-const PRECACHE = [OFFLINE_URL, "/static/style.css", "/static/icon.svg"];
+const PRECACHE = [
+  OFFLINE_URL,
+  "/static/style.css",
+  "/static/icon.svg",
+  "/static/fonts/caskaydia-cove-nf-regular.woff2",
+  "/static/fonts/caskaydia-cove-nf-semibold.woff2",
+  "/static/fonts/caskaydia-cove-nf-bold.woff2",
+];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
