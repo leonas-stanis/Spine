@@ -1762,10 +1762,21 @@
   const capsuleColumns = document.querySelector("[data-capsule-columns]");
   if (capsuleColumns) {
     const output = document.querySelector("[data-capsule-columns-value]");
+    const mobileQuery = window.matchMedia("(max-width: 760px)");
+    const rangeFor = () =>
+      mobileQuery.matches
+        ? { min: 2, max: 6, fallback: 2 }
+        : { min: 4, max: 12, fallback: 6 };
+    let range = rangeFor();
+    const applyRange = () => {
+      capsuleColumns.min = String(range.min);
+      capsuleColumns.max = String(range.max);
+    };
+    applyRange();
     const normalize = (value) => {
       const parsed = Number.parseInt(value, 10);
-      if (!Number.isFinite(parsed)) return 6;
-      return Math.min(12, Math.max(4, parsed));
+      if (!Number.isFinite(parsed)) return range.fallback;
+      return Math.min(range.max, Math.max(range.min, parsed));
     };
     const setColumns = (value, persist) => {
       const columns = normalize(value);
@@ -1775,7 +1786,7 @@
       );
       document.documentElement.style.setProperty(
         "--capsule-fill",
-        `${((columns - 4) / 8) * 100}%`
+        `${((columns - range.min) / (range.max - range.min)) * 100}%`
       );
       capsuleColumns.value = String(columns);
       if (output) output.textContent = String(columns);
@@ -1792,6 +1803,16 @@
     capsuleColumns.addEventListener("input", () => {
       setColumns(capsuleColumns.value, true);
     });
+    const handleRangeChange = () => {
+      range = rangeFor();
+      applyRange();
+      setColumns(capsuleColumns.value, false);
+    };
+    if (mobileQuery.addEventListener) {
+      mobileQuery.addEventListener("change", handleRangeChange);
+    } else if (mobileQuery.addListener) {
+      mobileQuery.addListener(handleRangeChange);
+    }
   }
 
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;

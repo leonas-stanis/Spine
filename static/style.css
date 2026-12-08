@@ -2673,6 +2673,10 @@ html[data-wipe="down"] .page-wipe::after {
 
 /* Mobile polish */
 @media (max-width: 760px) {
+  :root {
+    --capsule-columns: 2;
+  }
+
   .wrap {
     padding-left: max(12px, env(safe-area-inset-left));
     padding-right: max(12px, env(safe-area-inset-right));
@@ -2726,7 +2730,13 @@ html[data-wipe="down"] .page-wipe::after {
   }
 
   .capsule-columns {
-    display: none;
+    height: 34px;
+    padding: 0 8px;
+    gap: 6px;
+  }
+
+  .capsule-columns input[type="range"] {
+    width: 72px;
   }
 
   .filters {
@@ -2734,7 +2744,6 @@ html[data-wipe="down"] .page-wipe::after {
   }
 
   .capsule-grid {
-    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
     gap: 10px;
     margin-bottom: 24px;
   }

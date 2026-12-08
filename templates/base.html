@@ -5,11 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0d0609">
   <title>{% block title %}Spine{% endblock %}</title>
-  <link rel="icon" type="image/png" sizes="32x32" href="/static/icon-32.png?v=20261208-2">
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/icon-32.png?v=20261208-5">
   <link rel="icon" type="image/svg+xml" href="/static/icon.svg?v=20261208-2">
-  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v=20261208-2">
-  <script src="/static/prefs.js?v=20261206-6"></script>
-  <link rel="stylesheet" href="/static/style.css?v=20261208-3">
+  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v=20261208-5">
+  <link rel="manifest" href="/static/manifest.webmanifest?v=20261208-5">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Spine">
+  <script src="/static/prefs.js?v=20261208-1"></script>
+  <link rel="stylesheet" href="/static/style.css?v=20261208-4">
   <script>
     (() => {
       try {
@@ -166,6 +170,6 @@
   </div>
 
   <script id="chip-options" type="application/json">{{ (chip_options if chip_options is defined else {})|tojson }}</script>
-  <script src="/static/app.js?v=20261207-2" defer></script>
+  <script src="/static/app.js?v=20261208-1" defer></script>
 </body>
 </html>

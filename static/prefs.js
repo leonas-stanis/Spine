@@ -8,18 +8,24 @@
   }
 
   try {
-    const stored = Number.parseInt(
-      localStorage.getItem("games:capsule-columns") || "6",
+    const mobile = window.matchMedia("(max-width: 760px)").matches;
+    const minCols = mobile ? 2 : 4;
+    const maxCols = mobile ? 6 : 12;
+    const fallback = mobile ? 2 : 6;
+    const parsed = Number.parseInt(
+      localStorage.getItem("games:capsule-columns") || "",
       10
     );
-    const columns = stored >= 4 && stored <= 12 ? stored : 6;
+    const columns = Number.isFinite(parsed)
+      ? Math.min(maxCols, Math.max(minCols, parsed))
+      : fallback;
     document.documentElement.style.setProperty(
       "--capsule-columns",
       String(columns)
     );
     document.documentElement.style.setProperty(
       "--capsule-fill",
-      `${((columns - 4) / 8) * 100}%`
+      `${((columns - minCols) / (maxCols - minCols)) * 100}%`
     );
   } catch (error) {
   }
