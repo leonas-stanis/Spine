@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from starlette.applications import Starlette
 from starlette.requests import Request
-from starlette.responses import RedirectResponse
+from starlette.responses import FileResponse, RedirectResponse
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
@@ -91,7 +91,16 @@ def root(_request: Request):
     return RedirectResponse("/backlog", status_code=307)
 
 
+def service_worker(_request: Request):
+    return FileResponse(
+        STATIC_DIR / "sw.js",
+        media_type="text/javascript",
+        headers={"Cache-Control": "no-cache"},
+    )
+
+
 routes = [
+    Route("/sw.js", service_worker),
     Route("/", root),
     Route("/backlog", backlog),
     Route("/backlog/new", backlog_new),

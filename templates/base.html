@@ -7,8 +7,8 @@
   <title>{% block title %}Spine{% endblock %}</title>
   <link rel="icon" type="image/png" sizes="32x32" href="/static/icon-32.png?v=20261208-5">
   <link rel="icon" type="image/svg+xml" href="/static/icon.svg?v=20261208-2">
-  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v=20261208-5">
-  <link rel="manifest" href="/static/manifest.webmanifest?v=20261208-5">
+  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v=20261208-6">
+  <link rel="manifest" href="/static/manifest.webmanifest?v=20261208-6">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Spine">
@@ -171,5 +171,12 @@
 
   <script id="chip-options" type="application/json">{{ (chip_options if chip_options is defined else {})|tojson }}</script>
   <script src="/static/app.js?v=20261208-1" defer></script>
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("/sw.js").catch(() => {});
+      });
+    }
+  </script>
 </body>
 </html>
