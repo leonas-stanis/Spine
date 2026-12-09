@@ -1,0 +1,58 @@
+<div class="modal-head">
+  <h2>Add Game Bundle</h2>
+  <button type="button" class="modal-close" data-close-modal aria-label="Close">&times;</button>
+</div>
+<form
+  method="post"
+  action="/cart/bundle"
+  class="record-form"
+  data-cart-bundle-form
+>
+  {% if error %}
+    <div class="alert" role="alert">{{ error }}</div>
+  {% endif %}
+
+  <div class="field">
+    <label for="cart-bundle-price">Bundle price (€)</label>
+    <input
+      id="cart-bundle-price"
+      type="number"
+      step="any"
+      min="0"
+      name="bundle_price"
+      value="{{ values.get('bundle_price', '') }}"
+      placeholder="29.99"
+      required
+      data-cart-bundle-price
+    >
+  </div>
+
+  <div class="field">
+    <label for="cart-bundle-platform">Platform</label>
+    <select id="cart-bundle-platform" name="platform">
+      {% for value, label in platform_options %}
+        <option value="{{ value }}"{% if values.get('platform', '') == value %} selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </div>
+
+  <div class="field">
+    <label for="cart-bundle-titles">Games (one per line)</label>
+    <textarea
+      id="cart-bundle-titles"
+      name="titles"
+      rows="8"
+      placeholder="Game one&#10;Game two&#10;Game three"
+      required
+      data-cart-bundle-titles
+    >{{ values.get('titles', '') }}</textarea>
+  </div>
+
+  <p class="field-help" data-cart-bundle-preview></p>
+
+  <div class="form-actions">
+    <button type="submit">Add bundle to cart</button>
+    <a class="button secondary" href="/cart/queue" data-add-modal>Queue add</a>
+    <button type="button" class="clear" data-close-modal>Cancel</button>
+  </div>
+</form>

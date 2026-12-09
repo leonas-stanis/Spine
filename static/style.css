@@ -901,6 +901,48 @@ td.chip-cell {
   line-height: 1;
 }
 
+.cart-queue-entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 110px 150px auto;
+  gap: 10px;
+  align-items: end;
+}
+
+.cart-queue-entry .field {
+  gap: 6px;
+}
+
+.cart-queue-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cart-queue-title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.cart-queue-meta {
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.cart-queue-summary {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 4px;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.cart-queue-summary strong {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
 button.clear {
   min-height: 0;
   padding: 0;
@@ -2953,5 +2995,15 @@ html[data-wipe="down"] .page-wipe::after {
 
   .game-detail-head h1 {
     font-size: 1.6rem;
+  }
+}
+
+@media (max-width: 760px) {
+  .cart-queue-entry {
+    grid-template-columns: 1fr;
+  }
+
+  .cart-queue-entry .button {
+    width: 100%;
   }
 }

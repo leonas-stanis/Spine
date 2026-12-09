@@ -827,6 +827,182 @@
     input.value = "";
   });
 
+  function cartQueueEntryData(form) {
+    const list = form.querySelector("[data-cart-queue]");
+    if (!list) return [];
+    return [...list.querySelectorAll("[data-cart-queue-item]")].map((item) => ({
+      title: item.dataset.title || "",
+      price: item.dataset.price || "",
+      platform: item.dataset.platform || "",
+    }));
+  }
+
+  function syncCartQueue(form) {
+    if (!form) return;
+    const items = cartQueueEntryData(form);
+    const hidden = form.querySelector("[data-cart-queue-items]");
+    if (hidden) hidden.value = JSON.stringify(items);
+    const count = form.querySelector("[data-cart-queue-count]");
+    if (count) count.textContent = String(items.length);
+    const total = items.reduce((sum, item) => {
+      const value = Number.parseFloat(item.price);
+      return sum + (Number.isFinite(value) ? value : 0);
+    }, 0);
+    const totalEl = form.querySelector("[data-cart-queue-total]");
+    if (totalEl) totalEl.textContent = `€${total.toFixed(2)}`;
+    const submit = form.querySelector("[data-cart-queue-submit]");
+    if (submit) {
+      submit.textContent = `Add ${items.length} item${
+        items.length === 1 ? "" : "s"
+      } to cart`;
+      submit.disabled = items.length === 0;
+    }
+    const empty = form.querySelector("[data-cart-queue-empty]");
+    if (empty) empty.hidden = items.length > 0;
+  }
+
+  function addCartQueueItem(form) {
+    if (!form) return false;
+    const titleInput = form.querySelector("[data-cart-entry-title]");
+    const priceInput = form.querySelector("[data-cart-entry-price]");
+    const platformInput = form.querySelector("[data-cart-entry-platform]");
+    const list = form.querySelector("[data-cart-queue]");
+    const title = (titleInput?.value || "").trim();
+    if (!title || !list) {
+      titleInput?.focus();
+      return false;
+    }
+    const price = (priceInput?.value || "").trim();
+    if (price) {
+      const parsed = Number.parseFloat(price);
+      if (!Number.isFinite(parsed) || parsed < 0) {
+        priceInput?.focus();
+        return false;
+      }
+    }
+    const platform = platformInput?.value || "";
+    const item = document.createElement("li");
+    item.dataset.cartQueueItem = "";
+    item.dataset.title = title;
+    item.dataset.price = price;
+    item.dataset.platform = platform;
+
+    const main = document.createElement("div");
+    main.className = "cart-queue-main";
+    const titleEl = document.createElement("span");
+    titleEl.className = "cart-queue-title";
+    titleEl.textContent = title;
+    const meta = document.createElement("span");
+    meta.className = "cart-queue-meta";
+    const priceLabel = price
+      ? `€${Number.parseFloat(price).toFixed(2)}`
+      : "No price";
+    meta.textContent = platform ? `${priceLabel} · ${platform}` : priceLabel;
+    main.append(titleEl, meta);
+
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "clear";
+    remove.dataset.cartQueueRemove = "";
+    remove.setAttribute("aria-label", `Remove ${title}`);
+    remove.textContent = "×";
+    item.append(main, remove);
+    list.append(item);
+
+    if (titleInput) titleInput.value = "";
+    if (priceInput) priceInput.value = "";
+    titleInput?.focus();
+    syncCartQueue(form);
+    return true;
+  }
+
+  function updateBundlePreview(form) {
+    if (!form) return;
+    const priceInput = form.querySelector("[data-cart-bundle-price]");
+    const titlesInput = form.querySelector("[data-cart-bundle-titles]");
+    const preview = form.querySelector("[data-cart-bundle-preview]");
+    if (!preview || !titlesInput) return;
+    const titles = titlesInput.value
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+    const price = Number.parseFloat(priceInput?.value || "");
+    if (!titles.length) {
+      preview.textContent = "Add at least one game.";
+      return;
+    }
+    if (!Number.isFinite(price) || price < 0) {
+      preview.textContent = `${titles.length} game${
+        titles.length === 1 ? "" : "s"
+      } · enter a bundle price.`;
+      return;
+    }
+    const each = price / titles.length;
+    preview.textContent = `${titles.length} game${
+      titles.length === 1 ? "" : "s"
+    } · about €${each.toFixed(2)} each · €${price.toFixed(
+      2
+    )} total. Cents are split exactly.`;
+  }
+
+  document.addEventListener("click", (event) => {
+    const addButton = event.target.closest("[data-cart-queue-add]");
+    if (addButton) {
+      addCartQueueItem(addButton.closest("[data-cart-queue-form]"));
+      return;
+    }
+    const removeButton = event.target.closest("[data-cart-queue-remove]");
+    if (removeButton) {
+      const form = removeButton.closest("[data-cart-queue-form]");
+      removeButton.closest("[data-cart-queue-item]")?.remove();
+      syncCartQueue(form);
+    }
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter") return;
+    const field = event.target.closest("[data-cart-entry-field]");
+    if (!field) return;
+    event.preventDefault();
+    addCartQueueItem(field.closest("[data-cart-queue-form]"));
+  });
+
+  document.addEventListener(
+    "submit",
+    (event) => {
+      const form = event.target.closest("form[data-cart-queue-form]");
+      if (!form) return;
+      const titleInput = form.querySelector("[data-cart-entry-title]");
+      if (titleInput && titleInput.value.trim()) {
+        addCartQueueItem(form);
+      }
+      syncCartQueue(form);
+      if (!cartQueueEntryData(form).length) {
+        event.preventDefault();
+        event.stopPropagation();
+        titleInput?.focus();
+      }
+    },
+    true
+  );
+
+  document.addEventListener("input", (event) => {
+    const form = event.target.closest("form[data-cart-bundle-form]");
+    if (form) updateBundlePreview(form);
+  });
+
+  if (modalBody) {
+    const modalRefreshObserver = new MutationObserver(() => {
+      modalBody
+        .querySelectorAll("form[data-cart-queue-form]")
+        .forEach(syncCartQueue);
+      modalBody
+        .querySelectorAll("form[data-cart-bundle-form]")
+        .forEach(updateBundlePreview);
+    });
+    modalRefreshObserver.observe(modalBody, { childList: true });
+  }
+
   if (modalBody) {
     modalBody.addEventListener("submit", async (event) => {
       const form = event.target.closest("form.record-form");

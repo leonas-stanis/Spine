@@ -13,7 +13,8 @@
         <button type="submit">Move {{ rows|length }} game{% if rows|length != 1 %}s{% endif %} to Purchases</button>
       </form>
     {% endif %}
-    <a class="button" href="/cart/new" data-add-modal>Add item</a>
+    <a class="button" href="/cart/queue" data-add-modal>Add items</a>
+    <a class="button secondary" href="/cart/bundle" data-add-modal>Bundle add</a>
     <button class="button secondary select-toggle" type="button" data-select-toggle aria-pressed="false">Select</button>
   </div>
 </div>

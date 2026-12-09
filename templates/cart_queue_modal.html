@@ -1,0 +1,86 @@
+<div class="modal-head">
+  <h2>Add Cart Items</h2>
+  <button type="button" class="modal-close" data-close-modal aria-label="Close">&times;</button>
+</div>
+<form
+  method="post"
+  action="/cart/queue"
+  class="record-form"
+  data-cart-queue-form
+>
+  {% if error %}
+    <div class="alert" role="alert">{{ error }}</div>
+  {% endif %}
+
+  <div class="cart-queue-entry">
+    <div class="field">
+      <label for="cart-queue-title">Title</label>
+      <input
+        id="cart-queue-title"
+        type="text"
+        placeholder="Game title"
+        autocomplete="off"
+        data-cart-entry-title
+        data-cart-entry-field
+      >
+    </div>
+    <div class="field">
+      <label for="cart-queue-price">Price (€)</label>
+      <input
+        id="cart-queue-price"
+        type="number"
+        step="any"
+        min="0"
+        placeholder="19.99"
+        data-cart-entry-price
+        data-cart-entry-field
+      >
+    </div>
+    <div class="field">
+      <label for="cart-queue-platform">Platform</label>
+      <select id="cart-queue-platform" data-cart-entry-platform>
+        {% for value, label in platform_options %}
+          <option value="{{ value }}">{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button type="button" class="button secondary" data-cart-queue-add>Add to queue</button>
+  </div>
+
+  <div class="field">
+    <span class="queue-label">Queued games (<span data-cart-queue-count>0</span>)</span>
+    <ul class="title-queue cart-queue" data-cart-queue>
+      {% for item in queue_items %}
+        <li
+          data-cart-queue-item
+          data-title="{{ item.title }}"
+          data-price="{{ item.price }}"
+          data-platform="{{ item.platform }}"
+        >
+          <div class="cart-queue-main">
+            <span class="cart-queue-title">{{ item.title }}</span>
+            <span class="cart-queue-meta">
+              {% if item.price %}€{{ item.price }}{% else %}No price{% endif %}
+              {% if item.platform %} · {{ item.platform }}{% endif %}
+            </span>
+          </div>
+          <button type="button" class="clear" data-cart-queue-remove aria-label="Remove {{ item.title }}">&times;</button>
+        </li>
+      {% endfor %}
+    </ul>
+    <p class="field-help" data-cart-queue-empty {% if queue_items %}hidden{% endif %}>Add at least one game.</p>
+  </div>
+
+  <div class="cart-queue-summary">
+    <span>Queue total</span>
+    <strong data-cart-queue-total>€0.00</strong>
+  </div>
+
+  <input type="hidden" name="items" data-cart-queue-items value="">
+
+  <div class="form-actions">
+    <button type="submit" data-cart-queue-submit>Add to cart</button>
+    <a class="button secondary" href="/cart/bundle" data-add-modal>Bundle add</a>
+    <button type="button" class="clear" data-close-modal>Cancel</button>
+  </div>
+</form>

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from datetime import date
 
 from starlette.exceptions import HTTPException
@@ -21,7 +22,7 @@ from database import (
 )
 from forms import cart_form_context
 from game_titles import canonical_store, clean_title
-from validation import FormError
+from validation import FormError, parse_price
 from web import (
     build_order_by,
     build_sort_links,
@@ -86,6 +87,140 @@ def cart_new(request: Request):
         modal=request.query_params.get("modal") == "1",
         **context,
     )
+
+
+def _cart_platform_options(connection) -> list[tuple[str, str]]:
+    return [("", "No store")] + [
+        (name, name) for name in store_names(connection)
+    ]
+
+
+def _cart_queue_context(connection, *, queue_items=None, error=None) -> dict:
+    return {
+        "platform_options": _cart_platform_options(connection),
+        "queue_items": queue_items or [],
+        "error": error,
+    }
+
+
+def _cart_bundle_context(connection, *, values=None, error=None) -> dict:
+    return {
+        "platform_options": _cart_platform_options(connection),
+        "values": values or {},
+        "error": error,
+    }
+
+
+def cart_queue(request: Request):
+    if request.query_params.get("modal") != "1":
+        return RedirectResponse("/cart", status_code=303)
+    with db() as connection:
+        context = _cart_queue_context(connection)
+    return templates.TemplateResponse(request, "cart_queue_modal.html", context)
+
+
+async def cart_queue_create(request: Request):
+    data = await read_form(request)
+    queue_items: list[dict[str, str]] = []
+    error = None
+
+    try:
+        raw = data.get("items", "").strip()
+        try:
+            parsed = json.loads(raw) if raw else []
+        except (TypeError, ValueError) as exc:
+            raise FormError("Could not read the queue.") from exc
+        if not isinstance(parsed, list) or not parsed:
+            raise FormError("Add at least one game to the queue.")
+        if len(parsed) > 200:
+            raise FormError("Too many items in one queue.")
+
+        for entry in parsed:
+            if not isinstance(entry, dict):
+                raise FormError("Invalid queue entry.")
+            queue_items.append(
+                {
+                    "title": str(entry.get("title") or "").strip(),
+                    "price": str(entry.get("price") or "").strip(),
+                    "platform": str(entry.get("platform") or "").strip(),
+                }
+            )
+
+        with db(write=True) as connection:
+            for item in queue_items:
+                save_cart(connection, data=item)
+    except FormError as exc:
+        error = str(exc)
+
+    if error:
+        with db() as connection:
+            context = _cart_queue_context(
+                connection, queue_items=queue_items, error=error
+            )
+        return templates.TemplateResponse(
+            request, "cart_queue_modal.html", context, status_code=400
+        )
+    return RedirectResponse("/cart", status_code=303)
+
+
+def cart_bundle(request: Request):
+    if request.query_params.get("modal") != "1":
+        return RedirectResponse("/cart", status_code=303)
+    with db() as connection:
+        context = _cart_bundle_context(connection)
+    return templates.TemplateResponse(request, "cart_bundle_modal.html", context)
+
+
+async def cart_bundle_create(request: Request):
+    data = await read_form(request)
+    values = {
+        "bundle_price": data.get("bundle_price", ""),
+        "platform": data.get("platform", ""),
+        "titles": data.get("titles", ""),
+    }
+    error = None
+
+    try:
+        price = parse_price(values["bundle_price"])
+        titles = [
+            line.strip()
+            for line in values["titles"].splitlines()
+            if line.strip()
+        ]
+        if not titles:
+            raise FormError("Add at least one game to the bundle.")
+        if len(titles) > 200:
+            raise FormError("Too many games in one bundle.")
+
+        total_cents = int(round(price * 100))
+        base, remainder = divmod(total_cents, len(titles))
+        shares = [
+            base + (1 if index < remainder else 0)
+            for index in range(len(titles))
+        ]
+
+        with db(write=True) as connection:
+            for title, share in zip(titles, shares):
+                save_cart(
+                    connection,
+                    data={
+                        "title": title,
+                        "price": f"{share / 100:.2f}",
+                        "platform": values["platform"],
+                    },
+                )
+    except FormError as exc:
+        error = str(exc)
+
+    if error:
+        with db() as connection:
+            context = _cart_bundle_context(
+                connection, values=values, error=error
+            )
+        return templates.TemplateResponse(
+            request, "cart_bundle_modal.html", context, status_code=400
+        )
+    return RedirectResponse("/cart", status_code=303)
 
 
 async def cart_create(request: Request):
