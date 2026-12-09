@@ -26,6 +26,7 @@ from validation import FormError, parse_price
 from web import (
     build_order_by,
     build_sort_links,
+    build_view_links,
     chip_json,
     is_ajax,
     parse_sort,
@@ -36,9 +37,15 @@ from web import (
 
 
 def cart(request: Request):
+    view = request.query_params.get("view", "table")
+    if view not in {"table", "capsule"}:
+        view = "table"
+    view_links = build_view_links(request)
     sort, direction = parse_sort(request, CART_SORTS, "title", "asc")
     order_by = build_order_by(CART_SORTS[sort], direction, "ci.id")
-    sort_links = build_sort_links("/cart", {}, CART_SORTS, sort, direction)
+    sort_links = build_sort_links(
+        "/cart", {"view": view}, CART_SORTS, sort, direction
+    )
     with db() as connection:
         rows = connection.execute(
             f"SELECT * FROM cart_items ci {order_by}"
@@ -74,6 +81,8 @@ def cart(request: Request):
             "sort": sort,
             "dir": direction,
             "sort_links": sort_links,
+            "view": view,
+            "view_links": view_links,
         },
     )
 

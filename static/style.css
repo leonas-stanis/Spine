@@ -1506,6 +1506,18 @@ html.capsule-text-hidden .capsule-info {
   color: var(--accent);
 }
 
+.cart-capsule .capsule-meta .chip {
+  min-height: 0;
+  padding: 2px 6px;
+  font-size: 0.66rem;
+  line-height: 1.35;
+}
+
+.cart-capsule .capsule-fallback {
+  font-size: 0.95rem;
+  text-align: center;
+}
+
 .capsule-price.is-keyshop {
   border-style: dashed;
 }

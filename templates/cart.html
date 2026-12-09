@@ -5,7 +5,7 @@
   <div>
     <h1>Cart</h1>
     <p class="muted">{{ rows|length }} game{% if rows|length != 1 %}s{% endif %}</p>
-    {% if rows %}<p class="row-hint">Right-click a row for actions. Click the platform chip to change it.</p>{% endif %}
+    {% if rows %}<p class="row-hint">{% if view == "capsule" %}Right-click a capsule for actions.{% else %}Right-click a row for actions. Click the platform chip to change it.{% endif %}</p>{% endif %}
   </div>
   <div class="head-actions">
     {% if rows %}
@@ -16,6 +16,8 @@
     <a class="button" href="/cart/queue" data-add-modal>Add items</a>
     <a class="button secondary" href="/cart/bundle" data-add-modal>Bundle add</a>
     <button class="button secondary select-toggle" type="button" data-select-toggle aria-pressed="false">Select</button>
+    {% include "_view_toggle.html" %}
+    {% if view == "capsule" %}{% include "_capsule_columns.html" %}{% endif %}
   </div>
 </div>
 
@@ -25,6 +27,42 @@
 {% if rows %}
   {% set sort_labels = [("title", "Title"), ("price", "Price"), ("platform", "Platform")] %}
   {% include "_capsule_sortbar.html" %}
+  {% if view == "capsule" %}
+    <div class="capsule-grid cart-capsule-grid">
+      {% for row in rows %}
+        <article
+          class="capsule-card context-row cart-capsule"
+          data-entity="cart"
+          data-bulk-id="{{ row["id"] }}"
+          data-title="{{ row["title"] }}"
+          data-edit-url="/cart/{{ row["id"] }}/edit"
+          data-delete-url="/cart/{{ row["id"] }}/delete"
+          title="{{ row["title"] }}"
+        >
+          <div class="capsule-cover">
+            <button type="button" class="capsule-select" data-capsule-select aria-label="Select item" aria-pressed="false"></button>
+            <span class="capsule-fallback">{{ row["title"] }}</span>
+            <div class="capsule-shade"></div>
+            <div class="capsule-info">
+              <span class="capsule-title">{{ row["title"] }}</span>
+              <div class="capsule-meta">
+                <span class="capsule-pill capsule-price">{{ row["price"]|money }}</span>
+                <button
+                  type="button"
+                  class="chip{% if not row["platform_label"] %} chip-empty{% endif %}"
+                  data-chip-field="platform"
+                  data-chip-value="{{ row["platform_label"] or '' }}"
+                  data-chip-url="/cart/{{ row["id"] }}/field"
+                  data-options="stores"
+                  data-add="1"
+                >{% if row["platform_label"] %}{{ row["platform_label"] }}{% else %}&mdash;{% endif %}</button>
+              </div>
+            </div>
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
   <div class="table-wrap">
     <table>
       <thead>
@@ -64,6 +102,7 @@
       </tbody>
     </table>
   </div>
+  {% endif %}
 {% else %}
   <div class="empty-state">
     <h2>Cart is empty</h2>

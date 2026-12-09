@@ -17,6 +17,8 @@ A personal game collection, backlog, and purchase tracker. Single-user, SQLite-b
 - Installable PWA with Android/iOS icons, standalone display, and an offline fallback page.
 - Responsive mobile layout, including capsule columns controlled by a slider.
 - Sortable lists: Backlog and Completed by title, system, play device, status, or time to beat; Libraries by collection, system, status, or time; Purchases by title, price, store, purchase date, or time to beat; Wishlists by title, platform, status, best price, time, or added order; Cart by title, price, or platform.
+- Wishlists have both capsule and table views, with sortable headers and bulk select actions.
+- Cart has capsule and table views with a view toggle, capsule column slider, and bulk select.
 - Cart game count in the navigation tab, cart page title/header, checkout button, cart summary, and installed-PWA app badge.
 - Cart queue and bundle add: queue several titles with individual prices/platforms before posting, or enter one bundle price and split it exactly across the listed games by cents.
 - Self-hosted Nerd Font typography (Caskaydia Cove NF, Latin subset).
