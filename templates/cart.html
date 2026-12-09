@@ -1,16 +1,16 @@
 {% extends "base.html" %}
-{% block title %}Cart · Spine{% endblock %}
+{% block title %}Cart{% if rows %} ({{ rows|length }}){% endif %} · Spine{% endblock %}
 {% block content %}
 <div class="page-head">
   <div>
     <h1>Cart</h1>
-    <p class="muted">{{ rows|length }} items</p>
+    <p class="muted">{{ rows|length }} game{% if rows|length != 1 %}s{% endif %}</p>
     {% if rows %}<p class="row-hint">Right-click a row for actions. Click the platform chip to change it.</p>{% endif %}
   </div>
   <div class="head-actions">
     {% if rows %}
       <form method="post" action="/cart/checkout" onsubmit="return confirm('Move all cart items to Purchases? They will also be added to Libraries and Backlog.');">
-        <button type="submit">Move to Purchases</button>
+        <button type="submit">Move {{ rows|length }} game{% if rows|length != 1 %}s{% endif %} to Purchases</button>
       </form>
     {% endif %}
     <a class="button" href="/cart/new" data-add-modal>Add item</a>
@@ -80,6 +80,10 @@
   </form>
 
   <div class="summary-metrics">
+    <div>
+      <span>Games</span>
+      <strong>{{ rows|length }}</strong>
+    </div>
     <div>
       <span>Cart total</span>
       <strong>{{ total|money }}</strong>

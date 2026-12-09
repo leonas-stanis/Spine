@@ -16,7 +16,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Spine">
   <script src="/static/prefs.js?v=20261208-1"></script>
-  <link rel="stylesheet" href="/static/style.css?v=20261208-10">
+  <link rel="stylesheet" href="/static/style.css?v=20261208-11">
   <script>
     (() => {
       try {
@@ -83,7 +83,7 @@
           ("cart", "Cart")
         ] %}
         {% for key, label in tabs %}
-          <a class="tab{% if active_tab == key %} active{% endif %}" href="/{{ key }}">{{ label }}</a>
+          <a class="tab{% if active_tab == key %} active{% endif %}" href="/{{ key }}">{{ label }}{% if key == "cart" and cart_count|default(0) %}<span class="tab-count">{{ cart_count }}</span>{% endif %}</a>
         {% endfor %}
       </nav>
     </div>
@@ -179,6 +179,16 @@
       window.addEventListener("load", () => {
         navigator.serviceWorker.register("/sw.js").catch(() => {});
       });
+    }
+  </script>
+  <script>
+    if ("setAppBadge" in navigator) {
+      const cartCount = {{ cart_count|default(0) }};
+      if (cartCount > 0) {
+        navigator.setAppBadge(cartCount).catch(() => {});
+      } else if ("clearAppBadge" in navigator) {
+        navigator.clearAppBadge().catch(() => {});
+      }
     }
   </script>
 </body>

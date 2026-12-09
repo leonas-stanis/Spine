@@ -21,7 +21,24 @@ STATIC_DIR = BASE_DIR / "static"
 if not DB_PATH.exists():
     raise SystemExit("Database not found. Run: uv run --python 3.14 scripts/import.py")
 
-templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
+
+def _cart_count_context(request):
+    try:
+        from database import db
+
+        with db() as connection:
+            count = connection.execute(
+                "SELECT COUNT(*) FROM cart_items"
+            ).fetchone()[0]
+        return {"cart_count": int(count)}
+    except Exception:
+        return {"cart_count": 0}
+
+
+templates = Jinja2Templates(
+    directory=str(TEMPLATES_DIR),
+    context_processors=[_cart_count_context],
+)
 
 STATUS_LABELS = {
     "unplayed": "Unplayed",

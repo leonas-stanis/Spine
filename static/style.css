@@ -151,6 +151,27 @@ a {
   color: var(--accent);
 }
 
+.tab-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(212, 163, 95, 0.18);
+  color: var(--accent);
+  font-size: 0.64rem;
+  font-weight: 700;
+  line-height: 1;
+  vertical-align: 1px;
+}
+
+.tab.active .tab-count {
+  background: rgba(212, 163, 95, 0.3);
+}
+
 main.wrap {
   min-height: calc(100vh - 130px);
 }
