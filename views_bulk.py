@@ -9,6 +9,8 @@ from database import (
     cleanup_game_if_orphan,
     db,
     delete_game_record,
+    ensure_game_in_backlog,
+    get_or_create_game,
     set_game_platforms,
 )
 from game_titles import clean_title
@@ -124,6 +126,22 @@ async def bulk_action(request: Request):
                 if not item:
                     continue
                 set_game_platforms(connection, int(item["game_id"]), system)
+                count += 1
+        elif entity == "purchase" and action == "backlog":
+            for purchase_id in ids:
+                purchase = connection.execute(
+                    "SELECT game_id, raw_title FROM purchases WHERE id = ?",
+                    (purchase_id,),
+                ).fetchone()
+                if not purchase:
+                    continue
+                if purchase["game_id"]:
+                    game_id = int(purchase["game_id"])
+                else:
+                    game_id = get_or_create_game(
+                        connection, purchase["raw_title"], "purchase"
+                    )
+                ensure_game_in_backlog(connection, game_id)
                 count += 1
         elif entity == "purchase" and action == "delete":
             for purchase_id in ids:

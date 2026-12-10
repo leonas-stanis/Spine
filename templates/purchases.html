@@ -9,9 +9,7 @@
   </div>
   <div class="head-actions">
     <button class="button secondary" type="button" data-open-stats>Statistics</button>
-    {% if view != "capsule" %}
-      <button class="button secondary select-toggle" type="button" data-select-toggle aria-pressed="false">Select</button>
-    {% endif %}
+    <button class="button secondary select-toggle" type="button" data-select-toggle aria-pressed="false">Select</button>
     <a class="button" href="/purchases/new" data-add-modal>Add purchase</a>
     {% include "_view_toggle.html" %}
     {% if view == "capsule" %}{% include "_capsule_text_toggle.html" %}{% include "_capsule_columns.html" %}{% endif %}

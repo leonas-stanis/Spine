@@ -30,6 +30,8 @@
       <button type="button" class="button secondary" data-bulk-action="system" data-bulk-value-from="system">Apply system</button>
     {% elif bulk_variant == "wishlist" %}
       <button type="button" class="button secondary" data-bulk-action="move_cart">Move to Cart</button>
+    {% elif bulk_variant == "purchase" %}
+      <button type="button" class="button secondary" data-bulk-action="backlog">Add to Backlog</button>
     {% endif %}
     <button type="button" class="button danger-button" data-bulk-action="delete">Delete</button>
   </div>
