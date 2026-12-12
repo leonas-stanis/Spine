@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+from collections import Counter
 from urllib.parse import urlencode, urlsplit
 
 from starlette.exceptions import HTTPException
@@ -175,6 +176,225 @@ def _short_timestamp(value: str | None) -> str:
     return value[:16]
 
 
+def wishlist_statistics(rows: list[dict]) -> dict:
+    priced = [row for row in rows if row.get("price")]
+    unpriced_items = len(rows) - len(priced)
+    free_items = sum(1 for row in priced if row["price"]["value"] <= 0)
+
+    currency_counts = Counter(
+        row["price"]["currency"].upper()
+        for row in priced
+        if (row["price"].get("currency") or "").strip()
+    )
+    currency = currency_counts.most_common(1)[0][0] if currency_counts else "EUR"
+
+    def in_currency(row: dict) -> bool:
+        code = (row["price"].get("currency") or "").strip()
+        return not code or code.upper() == currency
+
+    value_rows = [row for row in priced if in_currency(row)]
+    values = [float(row["price"]["value"]) for row in value_rows]
+    total_value = sum(values)
+    average_price = total_value / len(values) if values else 0.0
+
+    ordered = sorted(values)
+    if not ordered:
+        median_price = 0.0
+    elif len(ordered) % 2:
+        median_price = ordered[len(ordered) // 2]
+    else:
+        middle = len(ordered) // 2
+        median_price = (ordered[middle - 1] + ordered[middle]) / 2
+
+    def item_summary(row: dict) -> dict:
+        value = float(row["price"]["value"])
+        return {
+            "title": row["canonical_title"] or row["raw_title"],
+            "platform": row["platform_label"] or "Unassigned",
+            "price": value,
+            "price_display": _format_price(value, currency),
+            "currency": currency,
+            "source": row["price"]["source"],
+        }
+
+    most_expensive = max(
+        (item_summary(row) for row in value_rows),
+        key=lambda item: item["price"],
+        default=None,
+    )
+    cheapest_paid = min(
+        (item_summary(row) for row in value_rows if row["price"]["value"] > 0),
+        key=lambda item: item["price"],
+        default=None,
+    )
+
+    potential_savings = 0.0
+    savings_candidates = []
+    at_historical_low = 0
+    for row in value_rows:
+        lows = [
+            float(row[key])
+            for key in ("historical_retail", "historical_keyshops")
+            if row.get(key) is not None
+        ]
+        if not lows:
+            continue
+        low = min(lows)
+        current = float(row["price"]["value"])
+        if current <= low:
+            at_historical_low += 1
+            continue
+        saving = current - low
+        potential_savings += saving
+        savings_candidates.append((saving, low, row))
+
+    best_saving_item = None
+    if savings_candidates:
+        saving, low, row = max(savings_candidates, key=lambda entry: entry[0])
+        best_saving_item = {
+            **item_summary(row),
+            "saving": saving,
+            "saving_display": _format_price(saving, currency),
+            "low": low,
+            "low_display": _format_price(low, currency),
+        }
+
+    platform_stats: dict[str, dict] = {}
+    for row in rows:
+        platform = row["platform_label"] or "Unassigned"
+        entry = platform_stats.setdefault(
+            platform,
+            {
+                "platform": platform,
+                "items": 0,
+                "priced": 0,
+                "total_value": 0.0,
+                "value_items": 0,
+            },
+        )
+        entry["items"] += 1
+        if not row.get("price"):
+            continue
+        entry["priced"] += 1
+        if in_currency(row):
+            entry["total_value"] += float(row["price"]["value"])
+            entry["value_items"] += 1
+
+    platforms = []
+    for entry in platform_stats.values():
+        entry["average_price"] = (
+            entry["total_value"] / entry["value_items"] if entry["value_items"] else 0.0
+        )
+        entry["total_value_display"] = _format_price(entry["total_value"], currency)
+        entry["average_price_display"] = _format_price(entry["average_price"], currency)
+        entry["share"] = entry["items"] / len(rows) * 100 if rows else 0.0
+        platforms.append(entry)
+    platforms.sort(key=lambda entry: (-entry["items"], entry["platform"].casefold()))
+
+    range_definitions = [
+        ("Free", None, 0.0),
+        ("Under 5", 0.0, 5.0),
+        ("5–10", 5.0, 10.0),
+        ("10–20", 10.0, 20.0),
+        ("20–30", 20.0, 30.0),
+        ("30–50", 30.0, 50.0),
+        ("50+", 50.0, None),
+    ]
+    range_buckets = {
+        label: {"label": label, "items": 0, "total_value": 0.0}
+        for label, _low, _high in range_definitions
+    }
+    for row in value_rows:
+        value = float(row["price"]["value"])
+        if value <= 0:
+            label = "Free"
+        elif value < 5:
+            label = "Under 5"
+        elif value < 10:
+            label = "5–10"
+        elif value < 20:
+            label = "10–20"
+        elif value < 30:
+            label = "20–30"
+        elif value < 50:
+            label = "30–50"
+        else:
+            label = "50+"
+        range_buckets[label]["items"] += 1
+        range_buckets[label]["total_value"] += value
+
+    price_ranges = []
+    for label, _low, _high in range_definitions:
+        entry = range_buckets[label]
+        if not entry["items"]:
+            continue
+        entry["share"] = (
+            entry["items"] / len(value_rows) * 100 if value_rows else 0.0
+        )
+        entry["total_value_display"] = _format_price(entry["total_value"], currency)
+        price_ranges.append(entry)
+
+    source_labels = {"steam": "Steam", "retail": "Retail", "keyshop": "Keyshop"}
+    source_counts: Counter[str] = Counter()
+    for row in priced:
+        if row["price"]["value"] <= 0:
+            source_counts["Free"] += 1
+        else:
+            source_counts[source_labels.get(row["price"]["source"], "Other")] += 1
+    sources = [
+        {
+            "source": source,
+            "items": count,
+            "share": count / len(priced) * 100 if priced else 0.0,
+        }
+        for source, count in source_counts.most_common()
+    ]
+
+    top_items = sorted(
+        (item_summary(row) for row in value_rows),
+        key=lambda item: (-item["price"], item["title"].casefold()),
+    )[:5]
+
+    latest_update = max(
+        (
+            row["price_fetched_at"]
+            for row in priced
+            if row.get("price_fetched_at")
+        ),
+        default="",
+    )
+
+    return {
+        "items": len(rows),
+        "priced_items": len(priced),
+        "unpriced_items": unpriced_items,
+        "free_items": free_items,
+        "linked_items": sum(1 for row in rows if row["game_id"]),
+        "steam_linked_items": sum(1 for row in rows if row["steam_app_id"]),
+        "currency": currency,
+        "other_currency_items": len(priced) - len(value_rows),
+        "total_value": total_value,
+        "total_value_display": _format_price(total_value, currency),
+        "average_price": average_price,
+        "average_price_display": _format_price(average_price, currency),
+        "median_price": median_price,
+        "median_price_display": _format_price(median_price, currency),
+        "potential_savings": potential_savings,
+        "potential_savings_display": _format_price(potential_savings, currency),
+        "savings_share": (
+            potential_savings / total_value * 100 if total_value else 0.0
+        ),
+        "at_historical_low": at_historical_low,
+        "most_expensive": most_expensive,
+        "cheapest_paid": cheapest_paid,
+        "best_saving_item": best_saving_item,
+        "latest_update": _short_timestamp(latest_update),
+        "platforms": platforms,
+        "price_ranges": price_ranges,
+        "sources": sources,
+        "top_items": top_items,
+    }
+
 
 def wishlists(request: Request):
     q = request.query_params.get("q", "").strip()
@@ -194,7 +414,7 @@ def wishlists(request: Request):
         search_sql = " AND (w.raw_title LIKE ? OR COALESCE(g.canonical_title, '') LIKE ?)"
         params = [like, like]
 
-    sql = f"""
+    select_sql = """
         SELECT
             w.id,
             w.game_id,
@@ -223,20 +443,34 @@ def wishlists(request: Request):
         LEFT JOIN game_covers gc ON gc.game_id = w.game_id
         LEFT JOIN wishlist_prices wp ON wp.steam_app_id = w.steam_app_id
         WHERE 1 = 1
-        {search_sql}
-        ORDER BY w.platform_label, w.raw_title
     """
+    order_sql = "ORDER BY w.platform_label, w.raw_title"
+    sql = f"{select_sql} {search_sql} {order_sql}"
+    stats_sql = f"{select_sql} {order_sql}"
     with db() as connection:
         raw_rows = connection.execute(sql, params).fetchall()
+        stats_raw_rows = (
+            raw_rows if not q else connection.execute(stats_sql).fetchall()
+        )
 
-    rows: list[dict] = []
-    price_updated = ""
-    for raw in raw_rows:
-        row = dict(raw)
-        row["price"] = _wishlist_price_summary(raw)
-        if row["price"] and raw["price_fetched_at"]:
-            price_updated = max(price_updated, raw["price_fetched_at"])
-        rows.append(row)
+    def build_rows(source_rows) -> list[dict]:
+        built: list[dict] = []
+        for raw in source_rows:
+            row = dict(raw)
+            row["price"] = _wishlist_price_summary(raw)
+            built.append(row)
+        return built
+
+    rows = build_rows(raw_rows)
+    stats_rows = build_rows(stats_raw_rows)
+    price_updated = max(
+        (
+            row["price_fetched_at"]
+            for row in rows
+            if row["price"] and row["price_fetched_at"]
+        ),
+        default="",
+    )
 
     def sort_value(row):
         if sort == "price":
@@ -284,6 +518,8 @@ def wishlists(request: Request):
         for row in rows
     )
 
+    stats = wishlist_statistics(stats_rows)
+
     return templates.TemplateResponse(
         request,
         "wishlists.html",
@@ -292,6 +528,8 @@ def wishlists(request: Request):
             "active_tab": "wishlists",
             "rows": rows,
             "wishlist_groups": wishlist_groups,
+            "stats": stats,
+            "open_stats": request.query_params.get("stats") == "1",
             "q": q,
             "steam_enabled": bool((os.environ.get("STEAM_ID") or "").strip()),
             "steam_notice": (request.query_params.get("steam_notice") or "").strip(),

@@ -30,6 +30,7 @@
         <button class="button secondary" type="submit">Refresh prices</button>
       </form>
     {% endif %}
+    <button class="button secondary" type="button" data-open-stats>Statistics</button>
     {% include "_capsule_text_toggle.html" %}
     {% include "_capsule_columns.html" %}
     <div class="filters">
@@ -118,4 +119,229 @@
   <p class="empty">No items matched.</p>
 {% endfor %}
 </div>
+
+<dialog id="stats-modal" class="modal stats-modal" {% if open_stats %}data-open-on-load="1"{% endif %}>
+  <div class="modal-body">
+    <div class="modal-head">
+      <h2>Wishlist statistics</h2>
+      <button type="button" class="modal-close" data-close-stats aria-label="Close">×</button>
+    </div>
+
+    <div class="stats-body">
+      <div class="stats-grid">
+        <div class="stat-card stat-card-accent">
+          <span class="stat-label">Total Value</span>
+          <span class="stat-value">{{ stats.total_value_display }}</span>
+          <span class="stat-sub">{{ stats.priced_items }} priced item{% if stats.priced_items != 1 %}s{% endif %} · {{ stats.currency }}</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Average Price</span>
+          <span class="stat-value">{{ stats.average_price_display }}</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Median Price</span>
+          <span class="stat-value">{{ stats.median_price_display }}</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Potential Savings</span>
+          <span class="stat-value stat-positive">{{ stats.potential_savings_display }}</span>
+          <span class="stat-sub">vs historical lows · {{ "%.0f"|format(stats.savings_share) }}% of current value</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Free Items</span>
+          <span class="stat-value">{{ stats.free_items }}</span>
+        </div>
+      </div>
+
+      {% if stats.other_currency_items %}
+        <p class="stats-hint">{{ stats.other_currency_items }} priced item{% if stats.other_currency_items != 1 %}s{% endif %} in another currency {% if stats.other_currency_items == 1 %}is{% else %}are{% endif %} excluded from money totals.</p>
+      {% endif %}
+
+      <div class="stats-section">
+        <h3>Overview</h3>
+        <div class="stats-grid stats-grid-compact">
+          <div class="stat-card">
+            <span class="stat-label">Items</span>
+            <span class="stat-value">{{ stats.items }}</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Priced</span>
+            <span class="stat-value">{{ stats.priced_items }}</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Awaiting Price</span>
+            <span class="stat-value">{{ stats.unpriced_items }}</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Linked to Library</span>
+            <span class="stat-value">{{ stats.linked_items }}</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Steam-linked</span>
+            <span class="stat-value">{{ stats.steam_linked_items }}</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">At Historical Low</span>
+            <span class="stat-value">{{ stats.at_historical_low }}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="stats-section">
+        <h3>Records</h3>
+        <div class="stats-grid stats-grid-compact">
+          <div class="stat-card">
+            <span class="stat-label">Most Expensive</span>
+            {% if stats.most_expensive %}
+              <span class="stat-value">{{ stats.most_expensive.price_display }}</span>
+              <span class="stat-sub">{{ stats.most_expensive.title }} · {{ stats.most_expensive.platform }}</span>
+            {% else %}
+              <span class="stat-value">—</span>
+            {% endif %}
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Cheapest Paid</span>
+            {% if stats.cheapest_paid %}
+              <span class="stat-value">{{ stats.cheapest_paid.price_display }}</span>
+              <span class="stat-sub">{{ stats.cheapest_paid.title }} · {{ stats.cheapest_paid.platform }}</span>
+            {% else %}
+              <span class="stat-value">—</span>
+            {% endif %}
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Best Potential Saving</span>
+            {% if stats.best_saving_item %}
+              <span class="stat-value">{{ stats.best_saving_item.saving_display }}</span>
+              <span class="stat-sub">{{ stats.best_saving_item.title }} · now {{ stats.best_saving_item.price_display }} vs low {{ stats.best_saving_item.low_display }}</span>
+            {% else %}
+              <span class="stat-value">—</span>
+            {% endif %}
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Last Price Update</span>
+            {% if stats.latest_update %}
+              <span class="stat-value">{{ stats.latest_update }}</span>
+            {% else %}
+              <span class="stat-value">—</span>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      <div class="stats-section">
+        <h3>By platform</h3>
+        <div class="stats-table-wrap">
+          <table class="stats-table">
+            <thead>
+              <tr>
+                <th>Platform</th>
+                <th class="num">Items</th>
+                <th class="num">Priced</th>
+                <th class="num">Total Value</th>
+                <th class="num">Average Price</th>
+                <th class="num">Share</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for platform in stats.platforms %}
+                <tr>
+                  <td>{{ platform.platform }}</td>
+                  <td class="num">{{ platform.items }}</td>
+                  <td class="num">{{ platform.priced }}</td>
+                  <td class="num">{{ platform.total_value_display if platform.value_items else "—" }}</td>
+                  <td class="num">{{ platform.average_price_display if platform.value_items else "—" }}</td>
+                  <td class="num">{{ "%.1f"|format(platform.share) }}%</td>
+                </tr>
+              {% else %}
+                <tr><td colspan="6" class="empty">No wishlist items yet.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="stats-section">
+        <h3>Price breakdown</h3>
+        <div class="stats-table-wrap">
+          <table class="stats-table">
+            <thead>
+              <tr>
+                <th>Price ({{ stats.currency }})</th>
+                <th class="num">Items</th>
+                <th class="num">Total Value</th>
+                <th class="num">Share</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for range in stats.price_ranges %}
+                <tr>
+                  <td>{{ range.label }}</td>
+                  <td class="num">{{ range.items }}</td>
+                  <td class="num">{{ range.total_value_display }}</td>
+                  <td class="num">{{ "%.1f"|format(range.share) }}%</td>
+                </tr>
+              {% else %}
+                <tr><td colspan="4" class="empty">No prices fetched yet.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="stats-section">
+        <h3>Price sources</h3>
+        <div class="stats-table-wrap">
+          <table class="stats-table">
+            <thead>
+              <tr>
+                <th>Source</th>
+                <th class="num">Items</th>
+                <th class="num">Share</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for source in stats.sources %}
+                <tr>
+                  <td>{{ source.source }}</td>
+                  <td class="num">{{ source.items }}</td>
+                  <td class="num">{{ "%.1f"|format(source.share) }}%</td>
+                </tr>
+              {% else %}
+                <tr><td colspan="3" class="empty">No prices fetched yet.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="stats-section">
+        <h3>Top wishlist items</h3>
+        <div class="stats-table-wrap">
+          <table class="stats-table">
+            <thead>
+              <tr>
+                <th>Title</th>
+                <th>Platform</th>
+                <th>Source</th>
+                <th class="num">Price</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for item in stats.top_items %}
+                <tr>
+                  <td>{{ item.title }}</td>
+                  <td>{{ item.platform }}</td>
+                  <td>{{ item.source|capitalize }}</td>
+                  <td class="num">{{ item.price_display }}</td>
+                </tr>
+              {% else %}
+                <tr><td colspan="4" class="empty">No prices fetched yet.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</dialog>
 {% endblock %}
