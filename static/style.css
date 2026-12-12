@@ -452,7 +452,8 @@ tbody tr:hover {
 }
 
 .wishlist-divider {
-  margin-top: 18px;
+  margin: 26px 0 18px;
+  padding: 12px 14px;
 }
 
 .title {
