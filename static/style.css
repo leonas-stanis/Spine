@@ -2144,20 +2144,6 @@ input[type="search"]::-webkit-search-decoration {
   filter: none;
 }
 
-.footer {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding-top: 24px;
-  padding-bottom: 32px;
-  color: var(--muted);
-  font-size: 0.8rem;
-}
-
-.dot {
-  opacity: 0.5;
-}
-
 @media (max-width: 760px) {
   .wrap {
     padding: 0 16px;
@@ -2473,11 +2459,6 @@ dialog.modal::backdrop {
 .table-wrap tbody tr.row-reveal.is-visible {
   opacity: 1;
   transform: none;
-}
-
-.footer {
-  margin-top: 24px;
-  border-top: 1px solid var(--line-soft);
 }
 
 @keyframes modal-in {
