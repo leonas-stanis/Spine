@@ -162,7 +162,7 @@
         <div class="stats-grid stats-grid-compact">
           <div class="stat-card">
             <span class="stat-label">Items</span>
-            <span class="stat-value">{{ stats.items }}</span>
+            <span class="stat-value">{{ stats.item_count }}</span>
           </div>
           <div class="stat-card">
             <span class="stat-label">Priced</span>
@@ -246,7 +246,7 @@
               {% for platform in stats.platforms %}
                 <tr>
                   <td>{{ platform.platform }}</td>
-                  <td class="num">{{ platform.items }}</td>
+                  <td class="num">{{ platform.item_count }}</td>
                   <td class="num">{{ platform.priced }}</td>
                   <td class="num">{{ platform.total_value_display if platform.value_items else "—" }}</td>
                   <td class="num">{{ platform.average_price_display if platform.value_items else "—" }}</td>
@@ -276,7 +276,7 @@
               {% for range in stats.price_ranges %}
                 <tr>
                   <td>{{ range.label }}</td>
-                  <td class="num">{{ range.items }}</td>
+                  <td class="num">{{ range.item_count }}</td>
                   <td class="num">{{ range.total_value_display }}</td>
                   <td class="num">{{ "%.1f"|format(range.share) }}%</td>
                 </tr>
@@ -303,7 +303,7 @@
               {% for source in stats.sources %}
                 <tr>
                   <td>{{ source.source }}</td>
-                  <td class="num">{{ source.items }}</td>
+                  <td class="num">{{ source.item_count }}</td>
                   <td class="num">{{ "%.1f"|format(source.share) }}%</td>
                 </tr>
               {% else %}

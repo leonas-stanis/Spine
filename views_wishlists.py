@@ -266,13 +266,13 @@ def wishlist_statistics(rows: list[dict]) -> dict:
             platform,
             {
                 "platform": platform,
-                "items": 0,
+                "item_count": 0,
                 "priced": 0,
                 "total_value": 0.0,
                 "value_items": 0,
             },
         )
-        entry["items"] += 1
+        entry["item_count"] += 1
         if not row.get("price"):
             continue
         entry["priced"] += 1
@@ -287,9 +287,9 @@ def wishlist_statistics(rows: list[dict]) -> dict:
         )
         entry["total_value_display"] = _format_price(entry["total_value"], currency)
         entry["average_price_display"] = _format_price(entry["average_price"], currency)
-        entry["share"] = entry["items"] / len(rows) * 100 if rows else 0.0
+        entry["share"] = entry["item_count"] / len(rows) * 100 if rows else 0.0
         platforms.append(entry)
-    platforms.sort(key=lambda entry: (-entry["items"], entry["platform"].casefold()))
+    platforms.sort(key=lambda entry: (-entry["item_count"], entry["platform"].casefold()))
 
     range_definitions = [
         ("Free", None, 0.0),
@@ -301,7 +301,7 @@ def wishlist_statistics(rows: list[dict]) -> dict:
         ("50+", 50.0, None),
     ]
     range_buckets = {
-        label: {"label": label, "items": 0, "total_value": 0.0}
+        label: {"label": label, "item_count": 0, "total_value": 0.0}
         for label, _low, _high in range_definitions
     }
     for row in value_rows:
@@ -320,16 +320,16 @@ def wishlist_statistics(rows: list[dict]) -> dict:
             label = "30–50"
         else:
             label = "50+"
-        range_buckets[label]["items"] += 1
+        range_buckets[label]["item_count"] += 1
         range_buckets[label]["total_value"] += value
 
     price_ranges = []
     for label, _low, _high in range_definitions:
         entry = range_buckets[label]
-        if not entry["items"]:
+        if not entry["item_count"]:
             continue
         entry["share"] = (
-            entry["items"] / len(value_rows) * 100 if value_rows else 0.0
+            entry["item_count"] / len(value_rows) * 100 if value_rows else 0.0
         )
         entry["total_value_display"] = _format_price(entry["total_value"], currency)
         price_ranges.append(entry)
@@ -344,7 +344,7 @@ def wishlist_statistics(rows: list[dict]) -> dict:
     sources = [
         {
             "source": source,
-            "items": count,
+            "item_count": count,
             "share": count / len(priced) * 100 if priced else 0.0,
         }
         for source, count in source_counts.most_common()
@@ -365,7 +365,7 @@ def wishlist_statistics(rows: list[dict]) -> dict:
     )
 
     return {
-        "items": len(rows),
+        "item_count": len(rows),
         "priced_items": len(priced),
         "unpriced_items": unpriced_items,
         "free_items": free_items,
