@@ -451,6 +451,10 @@ tbody tr:hover {
   margin-bottom: 0;
 }
 
+.wishlist-divider {
+  margin-top: 18px;
+}
+
 .title {
   font-weight: 600;
 }

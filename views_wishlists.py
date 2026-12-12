@@ -500,10 +500,22 @@ def wishlists(request: Request):
     for row in rows:
         platform = row["platform_label"] or "Unassigned"
         grouped.setdefault(platform, []).append(row)
-    wishlist_groups = [
-        {"platform": platform, "rows": items}
-        for platform, items in grouped.items()
-    ]
+    wishlist_groups = []
+    for platform, items in grouped.items():
+        if platform.casefold() == "steam":
+            priced_rows = [row for row in items if row["price"]]
+            unpriced_rows = [row for row in items if not row["price"]]
+        else:
+            priced_rows = items
+            unpriced_rows = []
+        wishlist_groups.append(
+            {
+                "platform": platform,
+                "rows": items,
+                "priced_rows": priced_rows,
+                "unpriced_rows": unpriced_rows,
+            }
+        )
 
     region = (os.environ.get("GGDEALS_REGION") or "eu").strip().lower()
     if region not in GGDEALS_REGIONS:

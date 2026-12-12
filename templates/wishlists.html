@@ -1,6 +1,56 @@
 {% extends "base.html" %}
 {% block title %}Wishlists · Spine{% endblock %}
 {% block content %}
+{% macro wishlist_card(row, platform) %}
+<article
+  class="capsule-card context-row"
+  data-entity="wishlist"
+  data-bulk-id="{{ row["id"] }}"
+  data-title="{{ row["raw_title"] }}"
+  data-cover-base="/wishlists/{{ row["id"] }}"
+  data-detail-url="/wishlists/{{ row["id"] }}"
+  data-move-cart-url="/wishlists/{{ row["id"] }}/move-to-cart"
+  data-edit-url="/wishlists/{{ row["id"] }}/edit"
+  data-delete-url="/wishlists/{{ row["id"] }}/delete"
+  title="{{ row["raw_title"] }}"
+>
+  <div class="capsule-cover">
+  <button type="button" class="capsule-select" data-capsule-select aria-label="Select item" aria-pressed="false"></button>
+    {% if row["cover_url"] %}
+      <img src="{{ row["cover_url"] }}" alt="{{ row["raw_title"] }} cover art" loading="lazy">
+    {% else %}
+      <img
+        class="is-loading"
+        data-cover-url="/wishlists/{{ row["id"] }}/cover"
+        alt="{{ row["raw_title"] }} cover art"
+      >
+      <span class="capsule-fallback">{{ row["raw_title"] }}</span>
+    {% endif %}
+    <div class="capsule-shade"></div>
+    <div class="capsule-info">
+      <span class="capsule-title">{{ row["raw_title"] }}</span>
+      <div class="capsule-meta">
+        <span class="capsule-pill">{{ platform }}</span>
+        {% if row["status"] %}
+          <span class="badge status-{{ row["status"] }}">{{ row["status"]|status_label }}</span>
+        {% endif %}
+        {% if row["time_to_beat_minutes"] is not none %}
+          <span class="capsule-pill">{{ row["time_to_beat_minutes"]|hms }}</span>
+        {% endif %}
+        {% if row["price"] %}
+          <a
+            class="capsule-pill capsule-price{% if row["price"]["is_keyshop"] %} is-keyshop{% elif row["price"]["is_steam"] %} is-steam{% endif %}"
+            href="{{ row["price"]["url"] }}"
+            target="_blank"
+            rel="noopener"
+            title="{{ row["price"]["tooltip"] }}"
+          >{{ row["price"]["display"] }}{% if row["price"]["is_keyshop"] %}<span class="capsule-price-kind">KS</span>{% elif row["price"]["is_steam"] %}<span class="capsule-price-kind">ST</span>{% endif %}</a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</article>
+{% endmacro %}
 <div class="page-head">
   <div>
     <h1>Wishlists</h1>
@@ -62,58 +112,24 @@
       <span class="purchase-group-date">{{ group.platform }}</span>
       <span class="purchase-group-stats">{{ group.rows|length }} item{% if group.rows|length != 1 %}s{% endif %}</span>
     </div>
-    <div class="capsule-grid">
-      {% for row in group.rows %}
-        <article
-          class="capsule-card context-row"
-          data-entity="wishlist"
-          data-bulk-id="{{ row["id"] }}"
-          data-title="{{ row["raw_title"] }}"
-          data-cover-base="/wishlists/{{ row["id"] }}"
-          data-detail-url="/wishlists/{{ row["id"] }}"
-          data-move-cart-url="/wishlists/{{ row["id"] }}/move-to-cart"
-          data-edit-url="/wishlists/{{ row["id"] }}/edit"
-          data-delete-url="/wishlists/{{ row["id"] }}/delete"
-          title="{{ row["raw_title"] }}"
-        >
-          <div class="capsule-cover">
-          <button type="button" class="capsule-select" data-capsule-select aria-label="Select item" aria-pressed="false"></button>
-            {% if row["cover_url"] %}
-              <img src="{{ row["cover_url"] }}" alt="{{ row["raw_title"] }} cover art" loading="lazy">
-            {% else %}
-              <img
-                class="is-loading"
-                data-cover-url="/wishlists/{{ row["id"] }}/cover"
-                alt="{{ row["raw_title"] }} cover art"
-              >
-              <span class="capsule-fallback">{{ row["raw_title"] }}</span>
-            {% endif %}
-            <div class="capsule-shade"></div>
-            <div class="capsule-info">
-              <span class="capsule-title">{{ row["raw_title"] }}</span>
-              <div class="capsule-meta">
-                <span class="capsule-pill">{{ group.platform }}</span>
-                {% if row["status"] %}
-                  <span class="badge status-{{ row["status"] }}">{{ row["status"]|status_label }}</span>
-                {% endif %}
-                {% if row["time_to_beat_minutes"] is not none %}
-                  <span class="capsule-pill">{{ row["time_to_beat_minutes"]|hms }}</span>
-                {% endif %}
-                {% if row["price"] %}
-                  <a
-                    class="capsule-pill capsule-price{% if row["price"]["is_keyshop"] %} is-keyshop{% elif row["price"]["is_steam"] %} is-steam{% endif %}"
-                    href="{{ row["price"]["url"] }}"
-                    target="_blank"
-                    rel="noopener"
-                    title="{{ row["price"]["tooltip"] }}"
-                  >{{ row["price"]["display"] }}{% if row["price"]["is_keyshop"] %}<span class="capsule-price-kind">KS</span>{% elif row["price"]["is_steam"] %}<span class="capsule-price-kind">ST</span>{% endif %}</a>
-                {% endif %}
-              </div>
-            </div>
-          </div>
-        </article>
-      {% endfor %}
-    </div>
+    {% if group.priced_rows %}
+      <div class="capsule-grid">
+        {% for row in group.priced_rows %}
+          {{ wishlist_card(row, group.platform) }}
+        {% endfor %}
+      </div>
+    {% endif %}
+    {% if group.unpriced_rows %}
+      <div class="capsule-group-head wishlist-divider">
+        <span class="purchase-group-date">Unreleased / No Price</span>
+        <span class="purchase-group-stats">{{ group.unpriced_rows|length }} item{% if group.unpriced_rows|length != 1 %}s{% endif %}</span>
+      </div>
+      <div class="capsule-grid">
+        {% for row in group.unpriced_rows %}
+          {{ wishlist_card(row, group.platform) }}
+        {% endfor %}
+      </div>
+    {% endif %}
   </section>
 {% else %}
   <p class="empty">No items matched.</p>
