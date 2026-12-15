@@ -173,7 +173,7 @@ Steam rate limiting is handled explicitly:
 
 ### HowLongToBeat
 
-- Uses `howlongtobeatpy` and searches the canonical title asynchronously.
+- Uses `howlongtobeatpy` (>=1.0.25; older versions fail HLTB's client challenge) and searches the canonical title asynchronously.
 - Picks the highest-similarity result and exposes main story, main + extra, completionist, and all-styles times.
 - Hours are converted to the nearest minute for storage; they are not rounded to whole hours.
 - Fetches time out after 20 seconds, and successful lookups are cached in memory.
