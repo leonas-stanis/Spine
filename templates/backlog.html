@@ -13,6 +13,9 @@
       <button class="button secondary select-toggle" type="button" data-select-toggle aria-pressed="false">Select</button>
     {% endif %}
     <a class="button" href="/backlog/add-from-library" data-add-modal>Add from library</a>
+    <form class="inline-form" method="post" action="/backlog/check-hltb" data-hltb-check-form>
+      <button class="button secondary" type="submit">Check HLTB</button>
+    </form>
     {% include "_view_toggle.html" %}
     {% if view == "capsule" %}{% include "_capsule_text_toggle.html" %}{% include "_capsule_columns.html" %}{% endif %}
     <div class="filters">
@@ -23,6 +26,12 @@
 
 {% set bulk_variant = "backlog" %}
 {% include "_bulk_bar.html" %}
+
+{% if hltb_error %}
+  <div class="alert" role="alert">{{ hltb_error }}</div>
+{% elif hltb_notice %}
+  <div class="alert is-success" role="status">{{ hltb_notice }}</div>
+{% endif %}
 
 <div data-results>
 {% if view == "capsule" %}

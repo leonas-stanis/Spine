@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import asyncio
+from urllib.parse import urlencode
+
 from starlette.exceptions import HTTPException
 from starlette.requests import Request
 from starlette.responses import RedirectResponse
@@ -26,6 +29,7 @@ from database import (
 )
 from forms import backlog_add_from_library_form_context, game_form_context
 from game_titles import clean_title
+from integrations import fetch_hltb_times
 from validation import FormError
 from web import (
     build_order_by,
@@ -134,7 +138,84 @@ def backlog(request: Request):
             "open_stats": request.query_params.get("stats") == "1",
             "view": view,
             "view_links": view_links,
+            "hltb_notice": (request.query_params.get("hltb_notice") or "").strip(),
+            "hltb_error": (request.query_params.get("hltb_error") or "").strip(),
         },
+    )
+
+
+async def backlog_check_hltb(_request: Request):
+    with db() as connection:
+        total = int(
+            connection.execute(
+                "SELECT COUNT(*) FROM games WHERE list_name = 'backlog'"
+            ).fetchone()[0]
+        )
+        missing = connection.execute(
+            """
+            SELECT id, canonical_title
+            FROM games
+            WHERE list_name = 'backlog' AND time_to_beat_minutes IS NULL
+            ORDER BY sort_title
+            """
+        ).fetchall()
+
+    already = total - len(missing)
+    if not missing:
+        return RedirectResponse(
+            "/backlog?"
+            + urlencode(
+                {
+                    "hltb_notice": (
+                        f"HLTB check: all {total} backlog games already have a time to beat."
+                    )
+                }
+            ),
+            status_code=303,
+        )
+
+    updates: list[tuple[int, int]] = []
+    not_found = 0
+    errors = 0
+    for index, game in enumerate(missing):
+        try:
+            result = await fetch_hltb_times(game["canonical_title"])
+        except Exception:
+            result = {"status": "error"}
+        status = result.get("status")
+        if status == "ok":
+            options = result.get("options") or []
+            if options:
+                updates.append((int(options[0]["minutes"]), int(game["id"])))
+            else:
+                not_found += 1
+        elif status == "not-found":
+            not_found += 1
+        else:
+            errors += 1
+        if index < len(missing) - 1:
+            await asyncio.sleep(0.25)
+
+    if updates:
+        with db(write=True) as connection:
+            for minutes, game_id in updates:
+                connection.execute(
+                    """
+                    UPDATE games
+                    SET time_to_beat_minutes = ?, updated_at = datetime('now')
+                    WHERE id = ? AND time_to_beat_minutes IS NULL
+                    """,
+                    (minutes, game_id),
+                )
+
+    message = f"HLTB check: {len(updates)} filled, {already} already set"
+    if not_found:
+        message += f", {not_found} not found"
+    if errors:
+        message += f", {errors} errors"
+    key = "hltb_error" if errors and not updates else "hltb_notice"
+    return RedirectResponse(
+        "/backlog?" + urlencode({key: message}), status_code=303
     )
 
 

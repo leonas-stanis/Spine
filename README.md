@@ -12,7 +12,7 @@ A personal game collection, backlog, and purchase tracker. Single-user, SQLite-b
 - Libraries with collections, Purchases with spending statistics, Wishlists, and a Cart with a budget and checkout flow.
 - Cover art from SteamGridDB, Steam, or IGDB; descriptions from Steam with a Wikipedia fallback.
 - Steam wishlist sync (no Steam API key required).
-- Time-to-beat lookup from HowLongToBeat in the game modal.
+- Time-to-beat lookup from HowLongToBeat in the game modal, plus a **Check HLTB** action on the Backlog that fills missing times for all backlog games while skipping ones already set.
 - Cached best-price comparisons across Steam and GG.deals retail/keyshop prices on Steam-linked wishlist items, with a dedicated wishlist item modal.
 - Installable PWA with Android/iOS icons, standalone display, and an offline fallback page.
 - Responsive mobile layout, including capsule columns controlled by a slider.
@@ -178,6 +178,7 @@ Steam rate limiting is handled explicitly:
 - Hours are converted to the nearest minute for storage; they are not rounded to whole hours.
 - Fetches time out after 20 seconds, and successful lookups are cached in memory.
 - No key is needed. The lookup is manual, from **Fetch HLTB** in the game modal.
+- The Backlog **Check HLTB** button scans every backlog game with a missing time, skips already-filled entries, looks up missing titles sequentially with a short pause, stores the main-story time, and reports filled/already-set/not-found/error counts.
 - HLTB is scraped by the library, so a markup change on the site can require a dependency update.
 
 ### GG.deals

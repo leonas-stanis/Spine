@@ -995,6 +995,16 @@
     true
   );
 
+  document.addEventListener("submit", (event) => {
+    const form = event.target.closest("form[data-hltb-check-form]");
+    if (!form) return;
+    const button = form.querySelector('button[type="submit"]');
+    if (button) {
+      button.disabled = true;
+      button.textContent = "Checking HLTB...";
+    }
+  });
+
   document.addEventListener("input", (event) => {
     const form = event.target.closest("form[data-cart-bundle-form]");
     if (form) updateBundlePreview(form);
