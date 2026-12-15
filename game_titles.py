@@ -103,6 +103,8 @@ STORE_CANON = {
     "g2a": "G2A",
     "keycense": "Keycense",
     "gamerthor": "GamerThor",
+    "playsum": "Playsum",
+    "play sum": "Playsum",
 }
 
 QUOTE_MAP = str.maketrans(

@@ -274,6 +274,7 @@ def db_connect() -> sqlite3.Connection:
         WHERE steam_app_id IS NOT NULL
         """
     )
+    connection.execute("INSERT OR IGNORE INTO stores (name) VALUES ('Playsum')")
     connection.commit()
     return connection
 
