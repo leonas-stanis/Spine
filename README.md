@@ -20,7 +20,7 @@ A personal game collection, backlog, and purchase tracker. Single-user, SQLite-b
 - Wishlists have both capsule and table views, with sortable headers and bulk select actions.
 - Cart has capsule and table views with a view toggle, capsule column slider, and bulk select.
 - Purchases support multi-select in both capsule and table views, with a bulk Add to Backlog action.
-- Wishlists include a Waitlist section; Steam items can be moved there from the item menu, modal, or bulk actions, and Waitlist rows are preserved by Steam sync.
+- Wishlists include a Waitlist section; Steam items can be moved there from the item menu, modal, or bulk actions, and Waitlist rows are preserved by Steam sync. Games removed from the Steam wishlist are automatically moved to Waitlist during sync instead of being deleted, and reappearing Steam games are moved back out of Waitlist to Steam without duplication.
 - Cart game count in the navigation tab, cart page title/header, checkout button, cart summary, and installed-PWA app badge.
 - Cart queue and bundle add: queue several titles with individual prices/platforms before posting, or enter one bundle price and split it exactly across the listed games by cents.
 - Self-hosted Nerd Font typography (Caskaydia Cove NF, Latin subset).

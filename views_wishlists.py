@@ -688,6 +688,8 @@ def _apply_steam_wishlist(connection, items: list[dict], names: dict) -> dict[st
         "removed": 0,
         "skipped": 0,
         "waitlisted": 0,
+        "moved": 0,
+        "returned": 0,
     }
     if not items:
         return counts
@@ -702,20 +704,23 @@ def _apply_steam_wishlist(connection, items: list[dict], names: dict) -> dict[st
             """
         )
     }
-    waitlist_appids: set[int] = set()
+    waitlist_by_appid: dict[int, object] = {}
+    waitlist_by_key: dict[str, object] = {}
     waitlist_keys: set[str] = set()
     for row in connection.execute(
         """
-        SELECT steam_app_id, raw_title
+        SELECT id, steam_app_id, raw_title
         FROM wishlist_items
         WHERE platform_label = 'Waitlist'
         """
     ):
-        if row["steam_app_id"] is not None:
-            waitlist_appids.add(int(row["steam_app_id"]))
         key = identity_key(row["raw_title"])
         if key:
             waitlist_keys.add(key)
+        if row["steam_app_id"] is not None:
+            waitlist_by_appid[int(row["steam_app_id"])] = row
+        elif key and key not in waitlist_by_key:
+            waitlist_by_key[key] = row
     manual: dict[str, object] = {}
     for row in connection.execute(
         """
@@ -745,7 +750,32 @@ def _apply_steam_wishlist(connection, items: list[dict], names: dict) -> dict[st
             continue
         title = str((names.get(appid) or {}).get("name") or "").strip()
         key = identity_key(title) if title else None
-        if appid in waitlist_appids or (key and key in waitlist_keys):
+
+        waitlist_row = waitlist_by_appid.get(appid)
+        if waitlist_row is None and key:
+            candidate = waitlist_by_key.get(key)
+            if candidate is not None:
+                stored_appid = candidate["steam_app_id"]
+                if stored_appid is None or int(stored_appid) == appid:
+                    waitlist_row = candidate
+
+        if waitlist_row is not None:
+            connection.execute(
+                """
+                UPDATE wishlist_items
+                SET platform_label = 'Steam',
+                    steam_app_id = ?,
+                    raw_title = COALESCE(NULLIF(?, ''), raw_title)
+                WHERE id = ?
+                """,
+                (appid, title, waitlist_row["id"]),
+            )
+            if key:
+                waitlist_by_key.pop(key, None)
+            counts["returned"] += 1
+            continue
+
+        if key and key in waitlist_keys:
             counts["waitlisted"] += 1
             continue
         if not title:
@@ -785,10 +815,15 @@ def _apply_steam_wishlist(connection, items: list[dict], names: dict) -> dict[st
     for appid, row in existing.items():
         if appid in fetched_appids:
             continue
-        connection.execute("DELETE FROM wishlist_items WHERE id = ?", (row["id"],))
-        if row["game_id"]:
-            cleanup_game_if_orphan(connection, int(row["game_id"]))
-        counts["removed"] += 1
+        connection.execute(
+            """
+            UPDATE wishlist_items
+            SET platform_label = 'Waitlist'
+            WHERE id = ?
+            """,
+            (row["id"],),
+        )
+        counts["moved"] += 1
 
     return counts
 
@@ -833,8 +868,14 @@ def wishlists_sync_steam(_request: Request):
 
     message = (
         f"Steam wishlist synced: {counts['added']} new, "
-        f"{counts['adopted']} matched, {counts['removed']} removed"
+        f"{counts['adopted']} matched"
     )
+    if counts["moved"]:
+        message += f", {counts['moved']} moved to Waitlist"
+    if counts["returned"]:
+        message += f", {counts['returned']} moved back to Steam"
+    if counts["removed"]:
+        message += f", {counts['removed']} removed"
     if counts["skipped"]:
         message += f", {counts['skipped']} skipped"
     if counts["waitlisted"]:
