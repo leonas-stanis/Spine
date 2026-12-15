@@ -995,15 +995,143 @@
     true
   );
 
-  document.addEventListener("submit", (event) => {
-    const form = event.target.closest("form[data-hltb-check-form]");
-    if (!form) return;
-    const button = form.querySelector('button[type="submit"]');
-    if (button) {
-      button.disabled = true;
-      button.textContent = "Checking HLTB...";
+  const progressModal = document.getElementById("progress-modal");
+  const progressTitle = progressModal?.querySelector("[data-progress-title]");
+  const progressStatus = progressModal?.querySelector("[data-progress-status]");
+  const progressCount = progressModal?.querySelector("[data-progress-count]");
+  const progressBar = progressModal?.querySelector("[data-progress-bar]");
+  const progressFill = progressModal?.querySelector("[data-progress-fill]");
+  const progressActions = progressModal?.querySelector("[data-progress-actions]");
+  let progressTimer = null;
+  let progressActive = false;
+
+  function stopProgressPolling() {
+    if (progressTimer) {
+      clearTimeout(progressTimer);
+      progressTimer = null;
     }
-  });
+  }
+
+  function showProgress(label) {
+    if (!progressModal) return;
+    stopProgressPolling();
+    progressActive = true;
+    progressTitle.textContent = label || "Working...";
+    progressStatus.textContent = "Starting...";
+    progressStatus.classList.remove("is-error");
+    progressCount.textContent = "";
+    progressBar.classList.remove("is-indeterminate");
+    progressFill.style.width = "0%";
+    progressActions.hidden = true;
+    if (!progressModal.open) progressModal.showModal();
+  }
+
+  function renderProgress(job) {
+    if (!progressModal) return;
+    if (job.label) progressTitle.textContent = job.label;
+    progressStatus.textContent = job.message || "";
+    if (job.error) {
+      progressActive = false;
+      stopProgressPolling();
+      progressStatus.classList.add("is-error");
+      progressBar.classList.remove("is-indeterminate");
+      progressCount.textContent = "";
+      progressActions.hidden = false;
+      return;
+    }
+    progressStatus.classList.remove("is-error");
+    if (job.total > 0) {
+      const current = Math.max(0, Math.min(job.current || 0, job.total));
+      progressBar.classList.remove("is-indeterminate");
+      progressFill.style.width = `${(current / job.total) * 100}%`;
+      progressCount.textContent = `${current} / ${job.total}`;
+    } else {
+      progressBar.classList.add("is-indeterminate");
+      progressCount.textContent = "";
+    }
+  }
+
+  async function pollProgress(jobId) {
+    try {
+      const response = await fetch(`/jobs/${encodeURIComponent(jobId)}`);
+      const job = await response.json().catch(() => null);
+      if (!response.ok || !job) throw new Error("bad job response");
+      renderProgress(job);
+      if (job.error) return;
+      if (job.done) {
+        if (job.redirect) {
+          window.location.href = job.redirect;
+        } else {
+          window.location.reload();
+        }
+        return;
+      }
+      progressTimer = window.setTimeout(() => pollProgress(jobId), 400);
+    } catch (error) {
+      renderProgress({
+        label: progressTitle.textContent,
+        message: "Lost connection to the progress job.",
+        error: "connection",
+      });
+    }
+  }
+
+  async function startProgressForm(form) {
+    const label = form.dataset.progressLabel || "Working...";
+    if (!progressModal) {
+      form.submit();
+      return;
+    }
+    showProgress(label);
+    try {
+      const response = await fetch(form.action, {
+        method: "POST",
+        body: new FormData(form),
+        headers: {
+          Accept: "application/json",
+          "X-Requested-With": "XMLHttpRequest",
+        },
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok || !data) throw new Error("bad start response");
+      if (data.redirect) {
+        window.location.href = data.redirect;
+        return;
+      }
+      if (!data.job_id) throw new Error("missing job id");
+      pollProgress(data.job_id);
+    } catch (error) {
+      renderProgress({
+        label,
+        message: "Could not start. Try again.",
+        error: "start",
+      });
+    }
+  }
+
+  document.addEventListener(
+    "submit",
+    (event) => {
+      const form = event.target.closest("form[data-progress-form]");
+      if (!form) return;
+      event.preventDefault();
+      startProgressForm(form);
+    },
+    true
+  );
+
+  if (progressModal) {
+    progressModal.addEventListener("cancel", (event) => {
+      if (progressActive) event.preventDefault();
+    });
+    progressModal
+      .querySelector("[data-close-progress]")
+      ?.addEventListener("click", () => {
+        progressActive = false;
+        stopProgressPolling();
+        progressModal.close();
+      });
+  }
 
   document.addEventListener("input", (event) => {
     const form = event.target.closest("form[data-cart-bundle-form]");

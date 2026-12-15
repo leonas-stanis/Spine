@@ -5,7 +5,7 @@ from urllib.parse import urlencode
 
 from starlette.exceptions import HTTPException
 from starlette.requests import Request
-from starlette.responses import RedirectResponse
+from starlette.responses import JSONResponse, RedirectResponse
 
 from config import (
     BACKLOG_SORTS,
@@ -30,6 +30,7 @@ from database import (
 from forms import backlog_add_from_library_form_context, game_form_context
 from game_titles import clean_title
 from integrations import fetch_hltb_times
+from progress import create_job, finish_job, spawn, update_job
 from validation import FormError
 from web import (
     build_order_by,
@@ -144,56 +145,38 @@ def backlog(request: Request):
     )
 
 
-async def backlog_check_hltb(_request: Request):
-    with db() as connection:
-        total = int(
-            connection.execute(
-                "SELECT COUNT(*) FROM games WHERE list_name = 'backlog'"
-            ).fetchone()[0]
-        )
-        missing = connection.execute(
-            """
-            SELECT id, canonical_title
-            FROM games
-            WHERE list_name = 'backlog' AND time_to_beat_minutes IS NULL
-            ORDER BY sort_title
-            """
-        ).fetchall()
-
-    already = total - len(missing)
-    if not missing:
-        return RedirectResponse(
-            "/backlog?"
-            + urlencode(
-                {
-                    "hltb_notice": (
-                        f"HLTB check: all {total} backlog games already have a time to beat."
-                    )
-                }
-            ),
-            status_code=303,
-        )
-
+async def _run_hltb_check(games, already, progress=None):
     updates: list[tuple[int, int]] = []
     not_found = 0
     errors = 0
-    for index, game in enumerate(missing):
+    total = len(games)
+    for index, (game_id, title) in enumerate(games):
+        if progress:
+            progress(
+                index, f'Checking "{title}" ({index + 1}/{total})...'
+            )
         try:
-            result = await fetch_hltb_times(game["canonical_title"])
+            result = await fetch_hltb_times(title)
         except Exception:
             result = {"status": "error"}
         status = result.get("status")
         if status == "ok":
             options = result.get("options") or []
             if options:
-                updates.append((int(options[0]["minutes"]), int(game["id"])))
+                updates.append((int(options[0]["minutes"]), int(game_id)))
+                outcome = "filled"
             else:
                 not_found += 1
+                outcome = "not found"
         elif status == "not-found":
             not_found += 1
+            outcome = "not found"
         else:
             errors += 1
-        if index < len(missing) - 1:
+            outcome = "error"
+        if progress:
+            progress(index + 1, f'Checked "{title}" - {outcome}')
+        if index < total - 1:
             await asyncio.sleep(0.25)
 
     if updates:
@@ -214,6 +197,68 @@ async def backlog_check_hltb(_request: Request):
     if errors:
         message += f", {errors} errors"
     key = "hltb_error" if errors and not updates else "hltb_notice"
+    return message, key
+
+
+async def backlog_check_hltb(request: Request):
+    with db() as connection:
+        total = int(
+            connection.execute(
+                "SELECT COUNT(*) FROM games WHERE list_name = 'backlog'"
+            ).fetchone()[0]
+        )
+        missing = connection.execute(
+            """
+            SELECT id, canonical_title
+            FROM games
+            WHERE list_name = 'backlog' AND time_to_beat_minutes IS NULL
+            ORDER BY sort_title
+            """
+        ).fetchall()
+
+    already = total - len(missing)
+    if not missing:
+        url = "/backlog?" + urlencode(
+            {
+                "hltb_notice": (
+                    f"HLTB check: all {total} backlog games already have a time to beat."
+                )
+            }
+        )
+        if is_ajax(request):
+            return JSONResponse({"redirect": url})
+        return RedirectResponse(url, status_code=303)
+
+    games = [
+        (int(game["id"]), game["canonical_title"]) for game in missing
+    ]
+    if is_ajax(request):
+        job = create_job(
+            "Check HLTB",
+            total=len(games),
+            message="Starting HLTB check...",
+        )
+
+        async def runner():
+            try:
+                message, key = await _run_hltb_check(
+                    games,
+                    already,
+                    lambda current, text: update_job(
+                        job.id, current=current, message=text
+                    ),
+                )
+                finish_job(
+                    job.id,
+                    redirect="/backlog?" + urlencode({key: message}),
+                )
+            except Exception:
+                finish_job(job.id, error="HLTB check failed unexpectedly.")
+
+        spawn(runner())
+        return JSONResponse({"job_id": job.id})
+
+    message, key = await _run_hltb_check(games, already)
     return RedirectResponse(
         "/backlog?" + urlencode({key: message}), status_code=303
     )

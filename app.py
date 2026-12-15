@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 from starlette.applications import Starlette
+from starlette.exceptions import HTTPException
 from starlette.requests import Request
-from starlette.responses import FileResponse, RedirectResponse
+from starlette.responses import FileResponse, JSONResponse, RedirectResponse
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
 from config import STATIC_DIR
+from progress import get_job
 from views_backlog import (
     backlog,
     backlog_add_from_library,
@@ -109,8 +111,16 @@ def service_worker(_request: Request):
     )
 
 
+async def job_status(request: Request):
+    job = get_job(request.path_params["job_id"])
+    if not job:
+        raise HTTPException(status_code=404)
+    return JSONResponse(job)
+
+
 routes = [
     Route("/sw.js", service_worker),
+    Route("/jobs/{job_id}", job_status),
     Route("/", root),
     Route("/backlog", backlog),
     Route("/backlog/new", backlog_new),

@@ -13,7 +13,7 @@
       <button class="button secondary select-toggle" type="button" data-select-toggle aria-pressed="false">Select</button>
     {% endif %}
     <a class="button" href="/backlog/add-from-library" data-add-modal>Add from library</a>
-    <form class="inline-form" method="post" action="/backlog/check-hltb" data-hltb-check-form>
+    <form class="inline-form" method="post" action="/backlog/check-hltb" data-progress-form data-progress-label="Checking HLTB">
       <button class="button secondary" type="submit">Check HLTB</button>
     </form>
     {% include "_view_toggle.html" %}

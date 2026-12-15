@@ -16,7 +16,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Spine">
   <script src="/static/prefs.js?v=20261208-1"></script>
-  <link rel="stylesheet" href="/static/style.css?v=20261208-13">
+  <link rel="stylesheet" href="/static/style.css?v=20261208-14">
   <script>
     (() => {
       try {
@@ -157,6 +157,22 @@
     </div>
   </dialog>
 
+  <dialog id="progress-modal" class="modal progress-modal">
+    <div class="modal-body">
+      <div class="modal-head">
+        <h2 data-progress-title>Working...</h2>
+      </div>
+      <div class="progress-wrap">
+        <div class="progress-bar" data-progress-bar><span data-progress-fill></span></div>
+        <p class="progress-status" data-progress-status>Starting...</p>
+        <p class="field-help" data-progress-count></p>
+      </div>
+      <div class="form-actions" data-progress-actions hidden>
+        <button type="button" class="button secondary" data-close-progress>Close</button>
+      </div>
+    </div>
+  </dialog>
+
   <div id="chip-popover" class="popover" hidden>
     <div class="popover-list"></div>
     <div class="popover-add" hidden>
@@ -167,7 +183,7 @@
   </div>
 
   <script id="chip-options" type="application/json">{{ (chip_options if chip_options is defined else {})|tojson }}</script>
-  <script src="/static/app.js?v=20261208-6" defer></script>
+  <script src="/static/app.js?v=20261208-7" defer></script>
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {

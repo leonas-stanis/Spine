@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import os
 from collections import Counter
 from urllib.parse import urlencode, urlsplit
@@ -34,9 +35,11 @@ from integrations import (
     fetch_steam_store_items,
     fetch_steam_wishlist,
 )
+from progress import create_job, finish_job, spawn, update_job
 from validation import FormError
 from web import (
     build_sort_links,
+    is_ajax,
     parse_sort,
     read_form,
     render_form,
@@ -828,43 +831,55 @@ def _apply_steam_wishlist(connection, items: list[dict], names: dict) -> dict[st
     return counts
 
 
+def _steam_url(**params: str) -> str:
+    return "/wishlists?" + urlencode(params)
+
+
+def _price_url(**params: str) -> str:
+    return "/wishlists?" + urlencode(params)
+
+
 def _steam_redirect(**params: str) -> RedirectResponse:
-    return RedirectResponse(
-        "/wishlists?" + urlencode(params),
-        status_code=303,
-    )
+    return RedirectResponse(_steam_url(**params), status_code=303)
 
 
 def _price_redirect(**params: str) -> RedirectResponse:
-    return RedirectResponse(
-        "/wishlists?" + urlencode(params),
-        status_code=303,
-    )
+    return RedirectResponse(_price_url(**params), status_code=303)
 
 
-def wishlists_sync_steam(_request: Request):
+def _sync_steam_operation(progress=None) -> str:
     steam_id = (os.environ.get("STEAM_ID") or "").strip()
     if not steam_id:
-        return _steam_redirect(
+        return _steam_url(
             steam_error="Set STEAM_ID in .env and restart Spine to sync Steam."
         )
 
+    if progress:
+        progress(0, "Fetching Steam wishlist...")
     try:
         wishlist = fetch_steam_wishlist(steam_id)
         items = wishlist.get("items") or []
         if not items:
-            return _steam_redirect(
+            return _steam_url(
                 steam_error=(
                     "No Steam wishlist items were found. Make sure your Steam "
                     "wishlist is public and not empty."
                 )
             )
+        if progress:
+            progress(
+                1, f"Found {len(items)} items; resolving game names..."
+            )
         catalog = fetch_steam_store_items([int(item["appid"]) for item in items])
         names = catalog.get("items") or {}
+        if progress:
+            progress(2, f"Updating {len(items)} wishlist items...")
         with db(write=True) as connection:
             counts = _apply_steam_wishlist(connection, items, names)
+        if progress:
+            progress(3, "Saving changes...")
     except IntegrationError as exc:
-        return _steam_redirect(steam_error=str(exc))
+        return _steam_url(steam_error=str(exc))
 
     message = (
         f"Steam wishlist synced: {counts['added']} new, "
@@ -880,10 +895,35 @@ def wishlists_sync_steam(_request: Request):
         message += f", {counts['skipped']} skipped"
     if counts["waitlisted"]:
         message += f", {counts['waitlisted']} waitlisted"
-    return _steam_redirect(steam_notice=message)
+    if progress:
+        progress(4, "Done")
+    return _steam_url(steam_notice=message)
 
 
-def wishlists_refresh_prices(_request: Request):
+def _sync_steam_job(job_id: str) -> None:
+    try:
+        url = _sync_steam_operation(
+            lambda current, message: update_job(
+                job_id, current=current, message=message
+            )
+        )
+        finish_job(job_id, redirect=url)
+    except Exception:
+        finish_job(job_id, error="Steam sync failed unexpectedly.")
+
+
+async def wishlists_sync_steam(request: Request):
+    if is_ajax(request):
+        job = create_job(
+            "Sync Steam", total=4, message="Starting Steam sync..."
+        )
+        spawn(asyncio.to_thread(_sync_steam_job, job.id))
+        return JSONResponse({"job_id": job.id})
+    url = await asyncio.to_thread(_sync_steam_operation)
+    return RedirectResponse(url, status_code=303)
+
+
+def _refresh_prices_operation(progress=None) -> str:
     region = (os.environ.get("GGDEALS_REGION") or "eu").strip().lower()
     if region not in GGDEALS_REGIONS:
         region = "eu"
@@ -903,7 +943,7 @@ def wishlists_refresh_prices(_request: Request):
         ).fetchall()
     app_ids = [int(row["steam_app_id"]) for row in rows]
     if not app_ids:
-        return _price_redirect(
+        return _price_url(
             price_error="No Steam-linked wishlist items. Run Sync Steam first."
         )
 
@@ -913,11 +953,18 @@ def wishlists_refresh_prices(_request: Request):
     gg_result = None
     errors: list[str] = []
 
+    if progress:
+        progress(0, f"Fetching Steam prices for {len(batch)} items...")
     try:
         steam_result = fetch_steam_prices(batch, region=region)
     except IntegrationError as exc:
         errors.append(f"Steam: {exc}")
 
+    if progress:
+        if api_key:
+            progress(1, "Fetching GG.deals prices...")
+        else:
+            progress(1, "Skipping GG.deals (no API key)...")
     if api_key:
         try:
             gg_result = fetch_ggdeals_prices(batch, region=region, key=api_key)
@@ -925,10 +972,12 @@ def wishlists_refresh_prices(_request: Request):
             errors.append(f"GG.deals: {exc}")
 
     if steam_result is None and gg_result is None:
-        return _price_redirect(
+        return _price_url(
             price_error="; ".join(errors) or "Could not fetch prices."
         )
 
+    if progress:
+        progress(2, "Saving prices...")
     steam_items = (steam_result or {}).get("items") or {}
     gg_items = (gg_result or {}).get("items") or {}
     with db(write=True) as connection:
@@ -1021,9 +1070,34 @@ def wishlists_refresh_prices(_request: Request):
         message += (
             f". {remaining} more queued; refresh again for the next batch."
         )
+    if progress:
+        progress(3, "Done")
     if errors:
-        return _price_redirect(price_error="; ".join(errors) + ". " + message)
-    return _price_redirect(price_notice=message)
+        return _price_url(price_error="; ".join(errors) + ". " + message)
+    return _price_url(price_notice=message)
+
+
+def _refresh_prices_job(job_id: str) -> None:
+    try:
+        url = _refresh_prices_operation(
+            lambda current, message: update_job(
+                job_id, current=current, message=message
+            )
+        )
+        finish_job(job_id, redirect=url)
+    except Exception:
+        finish_job(job_id, error="Price refresh failed unexpectedly.")
+
+
+async def wishlists_refresh_prices(request: Request):
+    if is_ajax(request):
+        job = create_job(
+            "Refresh prices", total=3, message="Starting price refresh..."
+        )
+        spawn(asyncio.to_thread(_refresh_prices_job, job.id))
+        return JSONResponse({"job_id": job.id})
+    url = await asyncio.to_thread(_refresh_prices_operation)
+    return RedirectResponse(url, status_code=303)
 
 
 def _valid_cover_url(value: str) -> bool:

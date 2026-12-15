@@ -72,12 +72,12 @@
     <a class="button" href="/wishlists/new" data-add-modal>Add item</a>
     <a class="button secondary" href="/wishlists/add-titles" data-add-modal>Bulk add</a>
     {% if steam_enabled %}
-      <form class="inline-form" method="post" action="/wishlists/sync-steam">
+      <form class="inline-form" method="post" action="/wishlists/sync-steam" data-progress-form data-progress-label="Syncing Steam wishlist">
         <button class="button secondary" type="submit">Sync Steam</button>
       </form>
     {% endif %}
     {% if prices_enabled %}
-      <form class="inline-form" method="post" action="/wishlists/refresh-prices">
+      <form class="inline-form" method="post" action="/wishlists/refresh-prices" data-progress-form data-progress-label="Refreshing prices">
         <button class="button secondary" type="submit">Refresh prices</button>
       </form>
     {% endif %}
