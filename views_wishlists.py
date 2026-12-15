@@ -682,7 +682,13 @@ async def wishlist_add_titles_post(request: Request):
 
 
 def _apply_steam_wishlist(connection, items: list[dict], names: dict) -> dict[str, int]:
-    counts = {"added": 0, "adopted": 0, "removed": 0, "skipped": 0}
+    counts = {
+        "added": 0,
+        "adopted": 0,
+        "removed": 0,
+        "skipped": 0,
+        "waitlisted": 0,
+    }
     if not items:
         return counts
 
@@ -692,10 +698,24 @@ def _apply_steam_wishlist(connection, items: list[dict], names: dict) -> dict[st
             """
             SELECT id, game_id, raw_title, steam_app_id
             FROM wishlist_items
-            WHERE steam_app_id IS NOT NULL
+            WHERE steam_app_id IS NOT NULL AND platform_label != 'Waitlist'
             """
         )
     }
+    waitlist_appids: set[int] = set()
+    waitlist_keys: set[str] = set()
+    for row in connection.execute(
+        """
+        SELECT steam_app_id, raw_title
+        FROM wishlist_items
+        WHERE platform_label = 'Waitlist'
+        """
+    ):
+        if row["steam_app_id"] is not None:
+            waitlist_appids.add(int(row["steam_app_id"]))
+        key = identity_key(row["raw_title"])
+        if key:
+            waitlist_keys.add(key)
     manual: dict[str, object] = {}
     for row in connection.execute(
         """
@@ -721,14 +741,17 @@ def _apply_steam_wishlist(connection, items: list[dict], names: dict) -> dict[st
         except (KeyError, TypeError, ValueError):
             continue
         fetched_appids.add(appid)
+        if appid in existing:
+            continue
         title = str((names.get(appid) or {}).get("name") or "").strip()
+        key = identity_key(title) if title else None
+        if appid in waitlist_appids or (key and key in waitlist_keys):
+            counts["waitlisted"] += 1
+            continue
         if not title:
             counts["skipped"] += 1
             continue
-        if appid in existing:
-            continue
 
-        key = identity_key(title)
         match = manual.pop(key, None) if key else None
         if match is not None:
             connection.execute(
@@ -814,6 +837,8 @@ def wishlists_sync_steam(_request: Request):
     )
     if counts["skipped"]:
         message += f", {counts['skipped']} skipped"
+    if counts["waitlisted"]:
+        message += f", {counts['waitlisted']} waitlisted"
     return _steam_redirect(steam_notice=message)
 
 
@@ -1328,14 +1353,40 @@ async def wishlists_move_to_cart(request: Request):
             raise HTTPException(status_code=404)
         summary = _wishlist_price_summary(item)
         price = summary["value"] if summary else None
+        platform = (
+            "Steam"
+            if item["platform_label"] == "Waitlist"
+            else item["platform_label"]
+        )
         connection.execute(
             """
             INSERT INTO cart_items (title, price, platform_label)
             VALUES (?, ?, ?)
             """,
-            (item["raw_title"], price, item["platform_label"]),
+            (item["raw_title"], price, platform),
         )
         connection.execute("DELETE FROM wishlist_items WHERE id = ?", (item_id,))
         if item["game_id"]:
             cleanup_game_if_orphan(connection, int(item["game_id"]))
     return RedirectResponse("/cart", status_code=303)
+
+
+async def wishlists_move_to_waitlist(request: Request):
+    item_id = request.path_params["item_id"]
+    with db(write=True) as connection:
+        item = connection.execute(
+            "SELECT id, platform_label FROM wishlist_items WHERE id = ?",
+            (item_id,),
+        ).fetchone()
+        if not item:
+            raise HTTPException(status_code=404)
+        if item["platform_label"] == "Steam":
+            connection.execute(
+                """
+                UPDATE wishlist_items
+                SET platform_label = 'Waitlist'
+                WHERE id = ?
+                """,
+                (item_id,),
+            )
+    return RedirectResponse("/wishlists", status_code=303)

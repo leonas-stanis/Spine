@@ -731,7 +731,7 @@ def save_purchase(connection: sqlite3.Connection, *, data: dict[str, str], purch
 def save_wishlist(connection: sqlite3.Connection, *, data: dict[str, str], item_id: int | None = None) -> None:
     title = required_text(data, "title", "Title")
     platform = (data.get("platform") or "").strip()
-    if platform not in {"Steam", "Switch 2"}:
+    if platform not in {"Steam", "Switch 2", "Waitlist"}:
         raise FormError("Choose a valid platform.")
 
     duplicate = connection.execute(

@@ -14,6 +14,7 @@ from database import (
     set_game_platforms,
 )
 from game_titles import clean_title
+from views_wishlists import _wishlist_price_summary
 
 
 def _parse_ids(form) -> list[int]:
@@ -168,20 +169,58 @@ async def bulk_action(request: Request):
                 if item["game_id"]:
                     cleanup_game_if_orphan(connection, int(item["game_id"]))
                 count += 1
+        elif entity == "wishlist" and action == "waitlist":
+            for item_id in ids:
+                cursor = connection.execute(
+                    """
+                    UPDATE wishlist_items
+                    SET platform_label = 'Waitlist'
+                    WHERE id = ? AND platform_label = 'Steam'
+                    """,
+                    (item_id,),
+                )
+                count += cursor.rowcount
         elif entity == "wishlist" and action == "move_cart":
             for item_id in ids:
                 item = connection.execute(
                     """
-                    SELECT id, game_id, raw_title FROM wishlist_items
-                    WHERE id = ?
+                    SELECT
+                        w.id,
+                        w.game_id,
+                        w.raw_title,
+                        w.platform_label,
+                        w.steam_app_id,
+                        wp.steam_price,
+                        wp.steam_currency,
+                        wp.current_retail,
+                        wp.current_keyshops,
+                        wp.historical_retail,
+                        wp.historical_keyshops,
+                        wp.currency,
+                        wp.url AS price_url,
+                        wp.fetched_at AS price_fetched_at
+                    FROM wishlist_items w
+                    LEFT JOIN wishlist_prices wp
+                        ON wp.steam_app_id = w.steam_app_id
+                    WHERE w.id = ?
                     """,
                     (item_id,),
                 ).fetchone()
                 if not item:
                     continue
+                summary = _wishlist_price_summary(item)
+                price = summary["value"] if summary else None
+                platform = (
+                    "Steam"
+                    if item["platform_label"] == "Waitlist"
+                    else item["platform_label"]
+                )
                 connection.execute(
-                    "INSERT INTO cart_items (title) VALUES (?)",
-                    (item["raw_title"],),
+                    """
+                    INSERT INTO cart_items (title, price, platform_label)
+                    VALUES (?, ?, ?)
+                    """,
+                    (item["raw_title"], price, platform),
                 )
                 connection.execute(
                     "DELETE FROM wishlist_items WHERE id = ?",

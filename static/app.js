@@ -255,6 +255,9 @@
         addMenuAction("Move selected to Cart", () =>
           runBulk("move_cart")
         );
+        addMenuAction("Move selected to Waitlist", () =>
+          runBulk("waitlist")
+        );
       } else if (variant === "library") {
         addMenuAction("Change collection…", () => {
           const value = window.prompt("Collection for selected games:");
@@ -290,6 +293,12 @@
     if (row.dataset.moveCartUrl) {
       addMenuAction("Move to Cart", () =>
         submitForm(row.dataset.moveCartUrl, { return_to: currentReturnTo() })
+      );
+    }
+
+    if (row.dataset.waitlistUrl) {
+      addMenuAction("Move to Waitlist", () =>
+        submitForm(row.dataset.waitlistUrl)
       );
     }
 

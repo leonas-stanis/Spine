@@ -69,7 +69,11 @@ LIST_STATUS_CHOICES = {
 LIST_STATUSES = {name: {value for value, _label in choices} for name, choices in LIST_STATUS_CHOICES.items()}
 LIST_OPTIONS = [("backlog", "Backlog"), ("completed", "Completed")]
 LIST_LABELS = dict(LIST_OPTIONS)
-PLATFORM_OPTIONS = [("Steam", "Steam"), ("Switch 2", "Switch 2")]
+PLATFORM_OPTIONS = [
+    ("Steam", "Steam"),
+    ("Switch 2", "Switch 2"),
+    ("Waitlist", "Waitlist"),
+]
 
 PLATFORMS_SUBQUERY = """
     (

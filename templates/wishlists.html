@@ -10,6 +10,7 @@
   data-cover-base="/wishlists/{{ row["id"] }}"
   data-detail-url="/wishlists/{{ row["id"] }}"
   data-move-cart-url="/wishlists/{{ row["id"] }}/move-to-cart"
+  {% if platform == "Steam" %}data-waitlist-url="/wishlists/{{ row["id"] }}/waitlist"{% endif %}
   data-edit-url="/wishlists/{{ row["id"] }}/edit"
   data-delete-url="/wishlists/{{ row["id"] }}/delete"
   title="{{ row["raw_title"] }}"
@@ -80,6 +81,7 @@
         <button class="button secondary" type="submit">Refresh prices</button>
       </form>
     {% endif %}
+    <button class="button secondary select-toggle" type="button" data-select-toggle aria-pressed="false">Select</button>
     <button class="button secondary" type="button" data-open-stats>Statistics</button>
     {% include "_capsule_text_toggle.html" %}
     {% include "_capsule_columns.html" %}
