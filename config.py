@@ -74,6 +74,14 @@ PLATFORM_OPTIONS = [
     ("Switch 2", "Switch 2"),
     ("Waitlist", "Waitlist"),
 ]
+DEFAULT_PLATFORMS = [
+    "PlayStation 4",
+    "Xbox One",
+    "PlayStation 5",
+    "Xbox Series",
+    "Android",
+]
+DEFAULT_LIBRARY_COLLECTIONS = ["Other"]
 
 PLATFORMS_SUBQUERY = """
     (

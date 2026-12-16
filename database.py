@@ -13,6 +13,8 @@ from starlette.exceptions import HTTPException
 from config import (
     ALIASES_PATH,
     DB_PATH,
+    DEFAULT_LIBRARY_COLLECTIONS,
+    DEFAULT_PLATFORMS,
     LIST_LABELS,
     LIST_STATUS_CHOICES,
     LIST_STATUSES,
@@ -282,6 +284,16 @@ def db_connect() -> sqlite3.Connection:
         """
     )
     connection.execute("INSERT OR IGNORE INTO stores (name) VALUES ('Playsum')")
+    for platform_name in DEFAULT_PLATFORMS:
+        connection.execute(
+            "INSERT OR IGNORE INTO platforms (name) VALUES (?)",
+            (platform_name,),
+        )
+    for collection_name in DEFAULT_LIBRARY_COLLECTIONS:
+        connection.execute(
+            "INSERT OR IGNORE INTO library_collections (name) VALUES (?)",
+            (collection_name,),
+        )
     connection.commit()
     return connection
 
