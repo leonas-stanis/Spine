@@ -2252,7 +2252,6 @@
   const randomFallback = randomModal?.querySelector("[data-random-fallback]");
   const randomTitle = randomModal?.querySelector("[data-random-title]");
   const randomHltb = randomModal?.querySelector("[data-random-hltb]");
-  const randomOpen = randomModal?.querySelector("[data-random-open]");
   const randomCoverCache = new Map();
   let randomRaf = null;
   let randomLastId = null;
@@ -2291,10 +2290,6 @@
     if (randomTitle) randomTitle.textContent = candidate.title || "Unknown";
     if (randomFallback) randomFallback.textContent = candidate.title || "Unknown";
     if (randomHltb) randomHltb.textContent = candidate.time || "No HLTB time";
-    if (randomOpen) {
-      randomOpen.href = candidate.detail_url || "#";
-      randomOpen.hidden = false;
-    }
     randomModal.classList.remove("is-spinning");
     randomModal.classList.add("is-revealed");
     if (randomImage) {
@@ -2358,10 +2353,6 @@
     }
     if (randomCover) randomCover.classList.remove("is-loaded");
     if (randomHltb) randomHltb.textContent = "\u2014";
-    if (randomOpen) {
-      randomOpen.hidden = true;
-      randomOpen.href = "#";
-    }
     if (randomTitle) randomTitle.textContent = "Spinning...";
 
     const started = performance.now();

@@ -3193,10 +3193,6 @@ html[data-wipe="down"] .page-wipe::after {
   }
 }
 
-[data-random-open][hidden] {
-  display: none;
-}
-
 @media (max-width: 620px) {
   .random-stage {
     grid-template-columns: 1fr;
