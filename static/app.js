@@ -302,7 +302,29 @@
     const title = row.dataset.title || "this item";
 
     if (row.dataset.statusUrl) {
-      if (row.dataset.list === "completed") {
+      if (row.dataset.entity === "library") {
+        addMenuAction("Add to Backlog", () =>
+          submitForm(row.dataset.statusUrl, {
+            field: "status",
+            value: "unplayed",
+            return_to: currentReturnTo(),
+          })
+        );
+        addMenuAction("Add to Completed", () =>
+          submitForm(row.dataset.statusUrl, {
+            field: "status",
+            value: "completed",
+            return_to: currentReturnTo(),
+          })
+        );
+        addMenuAction("Mark as Dropped", () =>
+          submitForm(row.dataset.statusUrl, {
+            field: "status",
+            value: "dropped",
+            return_to: currentReturnTo(),
+          })
+        );
+      } else if (row.dataset.list === "completed") {
         addMenuAction("Move to Backlog", () =>
           submitForm(row.dataset.statusUrl, { field: "status", value: "unplayed" })
         );
