@@ -1362,7 +1362,7 @@ body:has(dialog[open]) .site-header {
 }
 
 .star-rating-lg .star-slot {
-  font-size: 2rem;
+  font-size: 2.5rem;
 }
 
 .edit-art-row {
@@ -1626,9 +1626,10 @@ html.capsule-text-hidden .capsule-info {
   display: inline-block;
   width: 1em;
   height: 1em;
-  font-size: 1.1rem;
+  font-size: 1.5rem;
   line-height: 1;
   color: var(--muted);
+  transition: transform 0.16s var(--spring), color 0.16s ease;
 }
 
 .star-glyph,
@@ -1643,6 +1644,7 @@ html.capsule-text-hidden .capsule-info {
   color: #e8c688;
   white-space: nowrap;
   pointer-events: none;
+  transition: width 0.14s ease;
 }
 
 .star-half {
@@ -1664,8 +1666,10 @@ html.capsule-text-hidden .capsule-info {
   right: 0;
 }
 
-.star-slot:hover {
+.star-slot:hover,
+.star-slot.is-hovered {
   color: var(--accent);
+  transform: scale(1.14);
 }
 
 .rating-cell {
@@ -1674,7 +1678,7 @@ html.capsule-text-hidden .capsule-info {
 }
 
 .capsule-stars .star-slot {
-  font-size: 0.95rem;
+  font-size: 1.2rem;
   color: rgba(255, 255, 255, 0.55);
   text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
 }

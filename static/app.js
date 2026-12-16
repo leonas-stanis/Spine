@@ -646,6 +646,34 @@
     true
   );
 
+  document.addEventListener("mouseover", (event) => {
+    const star = event.target.closest("[data-rating-star]");
+    if (!star) return;
+    const widget = star.closest("[data-rating-widget]");
+    if (!widget || widget.classList.contains("is-saving")) return;
+    widget.classList.add("is-previewing");
+    widget.querySelectorAll(".star-slot.is-hovered").forEach((slot) => {
+      slot.classList.remove("is-hovered");
+    });
+    const slot = star.closest(".star-slot");
+    if (slot) slot.classList.add("is-hovered");
+    syncRatingWidget(widget, Number(star.dataset.ratingStar || 0));
+  });
+
+  document.addEventListener("mouseout", (event) => {
+    const star = event.target.closest("[data-rating-star]");
+    if (!star) return;
+    const widget = star.closest("[data-rating-widget]");
+    if (!widget) return;
+    const related = event.relatedTarget;
+    if (related && widget.contains(related)) return;
+    widget.classList.remove("is-previewing");
+    widget.querySelectorAll(".star-slot.is-hovered").forEach((slot) => {
+      slot.classList.remove("is-hovered");
+    });
+    syncRatingWidget(widget, Number(widget.dataset.ratingValue || 0));
+  });
+
   document.addEventListener("click", (event) => {
     const ratingStar = event.target.closest("[data-rating-star]");
     if (ratingStar) {
