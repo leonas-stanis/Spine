@@ -19,11 +19,13 @@
         <button class="action-menu-item" type="button" data-open-list-stats>Statistics</button>
         {% if view != "capsule" %}
           <button class="action-menu-item select-toggle" type="button" data-select-toggle aria-pressed="false">Select</button>
+        {% else %}
+          {% include "_capsule_text_toggle.html" %}
         {% endif %}
       </div>
     </details>
     {% include "_view_toggle.html" %}
-    {% if view == "capsule" %}{% include "_capsule_text_toggle.html" %}{% include "_capsule_columns.html" %}{% endif %}
+    {% if view == "capsule" %}{% include "_capsule_columns.html" %}{% endif %}
     <div class="filters">
       <input type="search" name="q" value="{{ q }}" placeholder="Search title…" aria-label="Search backlog" data-live-search>
     </div>

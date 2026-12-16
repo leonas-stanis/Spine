@@ -86,9 +86,9 @@
         {% endif %}
         <button class="action-menu-item select-toggle" type="button" data-select-toggle aria-pressed="false">Select</button>
         <button class="action-menu-item" type="button" data-open-stats>Statistics</button>
+        {% include "_capsule_text_toggle.html" %}
       </div>
     </details>
-    {% include "_capsule_text_toggle.html" %}
     {% include "_capsule_columns.html" %}
     <div class="filters">
       <input type="search" name="q" value="{{ q }}" placeholder="Search wishlist…" aria-label="Search wishlists" data-live-search>

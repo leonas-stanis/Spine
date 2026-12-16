@@ -10,16 +10,18 @@
   <div class="head-actions">
     <button class="button secondary" type="button" data-random-picker>Random game</button>
     <a class="button" href="/libraries/add-title" data-add-modal>Add title</a>
-    {% if view != "capsule" %}
-      <details class="action-menu">
-        <summary class="button secondary">Actions</summary>
-        <div class="action-menu-panel">
+    <details class="action-menu">
+      <summary class="button secondary">Actions</summary>
+      <div class="action-menu-panel">
+        {% if view != "capsule" %}
           <button class="action-menu-item select-toggle" type="button" data-select-toggle aria-pressed="false">Select</button>
-        </div>
-      </details>
-    {% endif %}
+        {% else %}
+          {% include "_capsule_text_toggle.html" %}
+        {% endif %}
+      </div>
+    </details>
     {% include "_view_toggle.html" %}
-    {% if view == "capsule" %}{% include "_capsule_text_toggle.html" %}{% include "_capsule_columns.html" %}{% endif %}
+    {% if view == "capsule" %}{% include "_capsule_columns.html" %}{% endif %}
     <div class="filters">
       <input type="search" name="q" value="{{ q }}" placeholder="Search title…" aria-label="Search libraries" data-live-search>
       <select name="collection" aria-label="Filter by collection" data-auto-filter="collection">
