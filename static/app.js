@@ -213,6 +213,8 @@
       }
       const next = data.value || "";
       widget.dataset.ratingValue = next;
+      const ratingRow = widget.closest("[data-rating]");
+      if (ratingRow) ratingRow.dataset.rating = next;
       const numeric = Number(next) || 0;
       widget.querySelectorAll("[data-rating-star]").forEach((star) => {
         const n = Number(star.dataset.ratingStar);
@@ -367,6 +369,24 @@
           })
         );
       } else if (row.dataset.list === "completed") {
+        addMenuAction("Set rating…", () => {
+          const current = row.dataset.rating || "";
+          const input = window.prompt(
+            `Rating for "${title}" (1-5, leave blank to clear):`,
+            current
+          );
+          if (input === null) return;
+          const value = input.trim();
+          if (value && !/^[1-5]$/.test(value)) {
+            showToast("Choose a rating from 1 to 5.");
+            return;
+          }
+          submitForm(row.dataset.statusUrl, {
+            field: "rating",
+            value,
+            return_to: currentReturnTo(),
+          });
+        });
         addMenuAction("Move to Backlog", () =>
           submitForm(row.dataset.statusUrl, { field: "status", value: "unplayed" })
         );

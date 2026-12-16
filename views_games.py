@@ -135,11 +135,18 @@ def _game_detail_context(
     elif game["time_to_beat_minutes"] is not None:
         time_to_beat_value = format_minutes(game["time_to_beat_minutes"])
 
+    rating_value = ""
+    if form_values is not None and "rating" in form_values:
+        rating_value = form_values.get("rating", "")
+    elif game["rating"] is not None:
+        rating_value = str(game["rating"])
+
     return {
         "request": request,
         "active_tab": active_tab,
         "game": game,
         "time_to_beat_value": time_to_beat_value,
+        "rating_value": rating_value,
         "collections": collections,
         "library_item": library_item,
         "collection_options": collection_options,
@@ -442,11 +449,24 @@ async def game_details_update(request: Request):
         if not key:
             raise FormError("That title cannot be used.")
         time_to_beat = parse_optional_duration(data.get("time_to_beat", ""))
+        has_rating = "rating" in data
+        rating = None
+        if has_rating:
+            rating_raw = (data.get("rating") or "").strip()
+            if rating_raw:
+                try:
+                    rating = int(rating_raw)
+                except ValueError as exc:
+                    raise FormError("Choose a valid rating.") from exc
+                if rating < 1 or rating > 5:
+                    raise FormError("Choose a valid rating.")
 
         with db(write=True) as connection:
             game = get_game(connection, game_id)
             if not game:
                 raise HTTPException(status_code=404)
+            if not has_rating:
+                rating = game["rating"]
             duplicate = connection.execute(
                 "SELECT id FROM games WHERE identity_key = ? AND id <> ?",
                 (key, game_id),
@@ -461,7 +481,8 @@ async def game_details_update(request: Request):
                 UPDATE games
                 SET identity_key = ?, canonical_title = ?, sort_title = ?,
                     status = ?, status_source = ?, list_name = ?, play_device_id = ?,
-                    time_to_beat_minutes = ?, note = ?, updated_at = datetime('now')
+                    time_to_beat_minutes = ?, note = ?, rating = ?,
+                    updated_at = datetime('now')
                 WHERE id = ?
                 """,
                 (
@@ -474,6 +495,7 @@ async def game_details_update(request: Request):
                     play_device_id,
                     time_to_beat,
                     (data.get("note") or "").strip() or None,
+                    rating,
                     game_id,
                 ),
             )

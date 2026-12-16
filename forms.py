@@ -24,6 +24,7 @@ def game_form_context(
             "systems": game["systems"] or "",
             "play_on": game["play_device"] or "",
             "time_to_beat": format_minutes(game["time_to_beat_minutes"]) if game["time_to_beat_minutes"] is not None else "",
+            "rating": str(game["rating"]) if game["rating"] is not None else "",
         }
         verb = "Edit"
     else:
@@ -34,6 +35,7 @@ def game_form_context(
             "systems": "",
             "play_on": "",
             "time_to_beat": "",
+            "rating": "",
         }
         verb = "Add"
     defaults.update({key: value for key, value in values.items() if value is not None})
@@ -91,6 +93,20 @@ def game_form_context(
             "help": "Hours:minutes or hours:minutes:seconds.",
         },
     ]
+    if defaults["list_name"] == "completed":
+        fields.append(
+            {
+                "name": "rating",
+                "label": "Rating",
+                "type": "select",
+                "value": defaults["rating"],
+                "options": [("", "No rating")]
+                + [
+                    (str(n), f"{'★' * n}{'☆' * (5 - n)} ({n})")
+                    for n in range(1, 6)
+                ],
+            }
+        )
     devices = [row["name"] for row in connection.execute("SELECT name FROM play_devices ORDER BY name")]
     platforms = [row["name"] for row in connection.execute("SELECT name FROM platforms ORDER BY name")]
     return {

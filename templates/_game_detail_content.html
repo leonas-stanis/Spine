@@ -11,6 +11,9 @@
   {% if game["time_to_beat_minutes"] is not none %}
     <span class="tag">{{ game["time_to_beat_minutes"]|hms }} to beat</span>
   {% endif %}
+  {% if game["rating"] %}
+    <span class="tag star-display" aria-label="Rated {{ game['rating'] }} out of 5">{% for n in range(1, 6) %}{{ "★" if n <= game["rating"] else "☆" }}{% endfor %}</span>
+  {% endif %}
   {% for collection in collections %}
     <span class="tag">{{ collection }}</span>
   {% endfor %}
@@ -90,6 +93,16 @@
       <div>
         <dt>Time to beat</dt>
         <dd>{{ game["time_to_beat_minutes"]|hms }}</dd>
+      </div>
+      <div>
+        <dt>Rating</dt>
+        <dd>
+          {% if game["rating"] %}
+            <span class="star-display" aria-label="Rated {{ game['rating'] }} out of 5">{% for n in range(1, 6) %}{{ "★" if n <= game["rating"] else "☆" }}{% endfor %}</span>
+          {% else %}
+            —
+          {% endif %}
+        </dd>
       </div>
       <div>
         <dt>Collections</dt>

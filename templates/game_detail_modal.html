@@ -50,6 +50,16 @@
         </div>
 
         <div class="field">
+          <label for="detail-rating">Rating</label>
+          <select id="detail-rating" name="rating">
+            <option value=""{% if rating_value == "" %} selected{% endif %}>No rating</option>
+            {% for n in range(1, 6) %}
+              <option value="{{ n }}"{% if rating_value|string == n|string %} selected{% endif %}>{% for _ in range(n) %}★{% endfor %}{% for _ in range(5 - n) %}☆{% endfor %} ({{ n }})</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="field">
           <label for="detail-play-on">Play on</label>
           <select id="detail-play-on" name="play_on">
             {% for value, label in play_on_options %}

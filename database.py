@@ -596,6 +596,17 @@ def save_game(
             raise FormError("Backlog games must be Unplayed or In progress.")
         raise FormError("Completed games must be Completed or Dropped.")
     time_to_beat = parse_optional_duration(data.get("time_to_beat", ""))
+    has_rating = "rating" in data
+    rating = None
+    if has_rating:
+        rating_raw = (data.get("rating") or "").strip()
+        if rating_raw:
+            try:
+                rating = int(rating_raw)
+            except ValueError as exc:
+                raise FormError("Choose a valid rating.") from exc
+            if rating < 1 or rating > 5:
+                raise FormError("Choose a valid rating.")
     key = identity_key(title)
     if not key:
         raise FormError("That title cannot be used.")
@@ -613,8 +624,8 @@ def save_game(
         cursor = connection.execute(
             """
             INSERT INTO games
-                (identity_key, canonical_title, sort_title, status, status_source, list_name, time_to_beat_minutes, play_device_id)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                (identity_key, canonical_title, sort_title, status, status_source, list_name, time_to_beat_minutes, play_device_id, rating)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 key,
@@ -625,15 +636,22 @@ def save_game(
                 list_name,
                 time_to_beat,
                 play_device_id,
+                rating,
             ),
         )
         game_id = int(cursor.lastrowid)
     else:
+        if not has_rating:
+            current_rating = connection.execute(
+                "SELECT rating FROM games WHERE id = ?", (game_id,)
+            ).fetchone()
+            rating = current_rating["rating"] if current_rating else None
         connection.execute(
             """
             UPDATE games
             SET identity_key = ?, canonical_title = ?, sort_title = ?, status = ?, status_source = ?,
-                list_name = ?, time_to_beat_minutes = ?, play_device_id = ?, updated_at = datetime('now')
+                list_name = ?, time_to_beat_minutes = ?, play_device_id = ?, rating = ?,
+                updated_at = datetime('now')
             WHERE id = ?
             """,
             (
@@ -645,6 +663,7 @@ def save_game(
                 list_name,
                 time_to_beat,
                 play_device_id,
+                rating,
                 game_id,
             ),
         )

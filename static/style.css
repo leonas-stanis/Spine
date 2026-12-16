@@ -1591,6 +1591,12 @@ html.capsule-text-hidden .capsule-info {
   color: #f0c36b;
 }
 
+.star-display {
+  color: #e8c688;
+  letter-spacing: 1px;
+  white-space: nowrap;
+}
+
 .price-credit {
   margin: 4px 0 0;
   color: var(--muted);
