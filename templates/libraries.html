@@ -23,13 +23,7 @@
     {% include "_view_toggle.html" %}
     {% if view == "capsule" %}{% include "_capsule_columns.html" %}{% endif %}
     <div class="filters">
-      <input type="search" name="q" value="{{ q }}" placeholder="Search title…" aria-label="Search libraries" data-live-search>
-      <select name="collection" aria-label="Filter by collection" data-auto-filter="collection">
-        <option value="">All collections</option>
-        {% for item in collections %}
-          <option value="{{ item["name"] }}"{% if collection == item["name"] %} selected{% endif %}>{{ item["name"] }}</option>
-        {% endfor %}
-      </select>
+      <input type="search" name="q" value="{{ q }}" placeholder="Search titleâ€¦" aria-label="Search libraries" data-live-search>
     </div>
   </div>
 </div>
