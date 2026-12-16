@@ -34,51 +34,59 @@
 {% if view == "capsule" %}
   {% set sort_labels = [("game", "Game"), ("system", "System"), ("play_on", "Play on"), ("status", "Status"), ("time", "Time")] %}
   {% include "_capsule_sortbar.html" %}
-  <div class="capsule-grid">
-    {% for row in rows %}
-      <article
-        class="capsule-card context-row"
-        data-entity="game"
-        data-list="completed"
-        data-bulk-id="{{ row["id"] }}"
-        data-title="{{ row["canonical_title"] }}"
-        data-detail-url="/games/{{ row["id"] }}"
-        data-edit-url="/completed/{{ row["id"] }}/edit"
-        data-delete-url="/completed/{{ row["id"] }}/delete"
-        data-delete-full-url="/games/{{ row["id"] }}/delete"
-        data-status-url="/games/{{ row["id"] }}/field"
-        title="{{ row["canonical_title"] }}"
-      >
-        <div class="capsule-cover">
-          <button type="button" class="capsule-select" data-capsule-select aria-label="Select item" aria-pressed="false"></button>
-          <img
-            class="is-loading"
-            data-cover-url="/games/{{ row["id"] }}/cover"
-            alt="{{ row["canonical_title"] }} cover art"
+  {% for group in completed_groups %}
+    <section class="capsule-group">
+      <div class="capsule-group-head">
+        <span class="purchase-group-date">{{ group.label }}</span>
+        <span class="purchase-group-stats">{{ group.count }} game{% if group.count != 1 %}s{% endif %}</span>
+      </div>
+      <div class="capsule-grid">
+        {% for row in group.rows %}
+          <article
+            class="capsule-card context-row"
+            data-entity="game"
+            data-list="completed"
+            data-bulk-id="{{ row["id"] }}"
+            data-title="{{ row["canonical_title"] }}"
+            data-detail-url="/games/{{ row["id"] }}"
+            data-edit-url="/completed/{{ row["id"] }}/edit"
+            data-delete-url="/completed/{{ row["id"] }}/delete"
+            data-delete-full-url="/games/{{ row["id"] }}/delete"
+            data-status-url="/games/{{ row["id"] }}/field"
+            title="{{ row["canonical_title"] }}"
           >
-          <span class="capsule-fallback">{{ row["canonical_title"] }}</span>
-          <div class="capsule-shade"></div>
-          <div class="capsule-info">
-            <span class="capsule-title">{{ row["canonical_title"] }}</span>
-            <div class="capsule-meta">
-              <span class="badge status-{{ row["status"] }}">{{ row["status"]|status_label }}</span>
-              {% if row["time_to_beat_minutes"] is not none %}
-                <span class="capsule-pill">{{ row["time_to_beat_minutes"]|hms }}</span>
-              {% endif %}
-              {% if row["platforms"] %}
-                <span class="capsule-pill">{{ row["platforms"] }}</span>
-              {% endif %}
-              {% if row["play_device"] %}
-                <span class="capsule-pill">{{ row["play_device"] }}</span>
-              {% endif %}
+            <div class="capsule-cover">
+              <button type="button" class="capsule-select" data-capsule-select aria-label="Select item" aria-pressed="false"></button>
+              <img
+                class="is-loading"
+                data-cover-url="/games/{{ row["id"] }}/cover"
+                alt="{{ row["canonical_title"] }} cover art"
+              >
+              <span class="capsule-fallback">{{ row["canonical_title"] }}</span>
+              <div class="capsule-shade"></div>
+              <div class="capsule-info">
+                <span class="capsule-title">{{ row["canonical_title"] }}</span>
+                <div class="capsule-meta">
+                  <span class="badge status-{{ row["status"] }}">{{ row["status"]|status_label }}</span>
+                  {% if row["time_to_beat_minutes"] is not none %}
+                    <span class="capsule-pill">{{ row["time_to_beat_minutes"]|hms }}</span>
+                  {% endif %}
+                  {% if row["platforms"] %}
+                    <span class="capsule-pill">{{ row["platforms"] }}</span>
+                  {% endif %}
+                  {% if row["play_device"] %}
+                    <span class="capsule-pill">{{ row["play_device"] }}</span>
+                  {% endif %}
+                </div>
+              </div>
             </div>
-          </div>
-        </div>
-      </article>
-    {% else %}
-      <p class="empty">No games matched.</p>
-    {% endfor %}
-  </div>
+          </article>
+        {% endfor %}
+      </div>
+    </section>
+  {% else %}
+    <p class="empty">No games matched.</p>
+  {% endfor %}
 {% else %}
 <div class="table-wrap table-games">
   <table>
@@ -93,56 +101,66 @@
       </tr>
     </thead>
     <tbody>
-      {% for row in rows %}
-        <tr
-          class="context-row"
-          data-entity="game"
-          data-list="completed"
-          data-bulk-id="{{ row["id"] }}"
-          data-title="{{ row["canonical_title"] }}"
-          data-detail-url="/games/{{ row["id"] }}"
-          data-edit-url="/completed/{{ row["id"] }}/edit"
-          data-delete-url="/completed/{{ row["id"] }}/delete"
-          data-delete-full-url="/games/{{ row["id"] }}/delete"
-          data-status-url="/games/{{ row["id"] }}/field"
-        >
-          <td class="select-cell"><input type="checkbox" data-row-select aria-label="Select {{ row["canonical_title"] }}"></td>
-          <td class="title"><a href="/games/{{ row["id"] }}" data-game-detail>{{ row["canonical_title"] }}</a></td>
-          <td class="chip-cell">
-            <button
-              type="button"
-              class="chip{% if not row["platforms"] %} chip-empty{% endif %}"
-              data-chip-field="systems"
-              data-chip-value="{{ row["platforms"] or '' }}"
-              data-chip-url="/games/{{ row["id"] }}/field"
-              data-options="platforms"
-              data-add="1"
-            >{{ row["platforms"] or "—" }}</button>
+      {% for group in completed_groups %}
+        <tr class="purchase-group">
+          <td colspan="6">
+            <div class="purchase-group-inner">
+              <span class="purchase-group-date">{{ group.label }}</span>
+              <span class="purchase-group-stats">{{ group.count }} game{% if group.count != 1 %}s{% endif %}</span>
+            </div>
           </td>
-          <td class="chip-cell">
-            <button
-              type="button"
-              class="chip{% if not row["play_device"] %} chip-empty{% endif %}"
-              data-chip-field="play_on"
-              data-chip-value="{{ row["play_device"] or '' }}"
-              data-chip-url="/games/{{ row["id"] }}/field"
-              data-options="play-devices"
-              data-add="1"
-            >{{ row["play_device"] or "—" }}</button>
-          </td>
-          <td class="chip-cell">
-            <button
-              type="button"
-              class="chip{% if row["status"] %} status-{{ row["status"] }}{% else %} chip-empty{% endif %}"
-              data-chip-field="status"
-              data-chip-value="{{ row["status"] or '' }}"
-              data-chip-url="/games/{{ row["id"] }}/field"
-              data-options="statuses"
-              data-add="0"
-            >{{ row["status"]|status_label }}</button>
-          </td>
-          <td class="num">{{ row["time_to_beat_minutes"]|hms }}</td>
         </tr>
+        {% for row in group.rows %}
+          <tr
+            class="context-row"
+            data-entity="game"
+            data-list="completed"
+            data-bulk-id="{{ row["id"] }}"
+            data-title="{{ row["canonical_title"] }}"
+            data-detail-url="/games/{{ row["id"] }}"
+            data-edit-url="/completed/{{ row["id"] }}/edit"
+            data-delete-url="/completed/{{ row["id"] }}/delete"
+            data-delete-full-url="/games/{{ row["id"] }}/delete"
+            data-status-url="/games/{{ row["id"] }}/field"
+          >
+            <td class="select-cell"><input type="checkbox" data-row-select aria-label="Select {{ row["canonical_title"] }}"></td>
+            <td class="title"><a href="/games/{{ row["id"] }}" data-game-detail>{{ row["canonical_title"] }}</a></td>
+            <td class="chip-cell">
+              <button
+                type="button"
+                class="chip{% if not row["platforms"] %} chip-empty{% endif %}"
+                data-chip-field="systems"
+                data-chip-value="{{ row["platforms"] or '' }}"
+                data-chip-url="/games/{{ row["id"] }}/field"
+                data-options="platforms"
+                data-add="1"
+              >{{ row["platforms"] or "—" }}</button>
+            </td>
+            <td class="chip-cell">
+              <button
+                type="button"
+                class="chip{% if not row["play_device"] %} chip-empty{% endif %}"
+                data-chip-field="play_on"
+                data-chip-value="{{ row["play_device"] or '' }}"
+                data-chip-url="/games/{{ row["id"] }}/field"
+                data-options="play-devices"
+                data-add="1"
+              >{{ row["play_device"] or "—" }}</button>
+            </td>
+            <td class="chip-cell">
+              <button
+                type="button"
+                class="chip{% if row["status"] %} status-{{ row["status"] }}{% else %} chip-empty{% endif %}"
+                data-chip-field="status"
+                data-chip-value="{{ row["status"] or '' }}"
+                data-chip-url="/games/{{ row["id"] }}/field"
+                data-options="statuses"
+                data-add="0"
+              >{{ row["status"]|status_label }}</button>
+            </td>
+            <td class="num">{{ row["time_to_beat_minutes"]|hms }}</td>
+          </tr>
+        {% endfor %}
       {% else %}
         <tr><td colspan="6" class="empty">No games matched.</td></tr>
       {% endfor %}

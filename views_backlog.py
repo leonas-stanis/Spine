@@ -322,6 +322,31 @@ def completed(request: Request):
         chip_options = game_chip_options(connection, "completed")
         stats = game_list_statistics(connection, "completed")
 
+    completed_groups = []
+    for status_value, label in (("completed", "Completed"), ("dropped", "Dropped")):
+        items = [row for row in rows if row["status"] == status_value]
+        if items:
+            completed_groups.append(
+                {
+                    "status": status_value,
+                    "label": label,
+                    "rows": items,
+                    "count": len(items),
+                }
+            )
+    other_rows = [
+        row for row in rows if row["status"] not in {"completed", "dropped"}
+    ]
+    if other_rows:
+        completed_groups.append(
+            {
+                "status": "",
+                "label": "No status",
+                "rows": other_rows,
+                "count": len(other_rows),
+            }
+        )
+
     return templates.TemplateResponse(
         request,
         "completed.html",
@@ -329,6 +354,7 @@ def completed(request: Request):
             "request": request,
             "active_tab": "completed",
             "rows": rows,
+            "completed_groups": completed_groups,
             "q": q,
             "status": status,
             "status_options": COMPLETED_STATUS_OPTIONS,
