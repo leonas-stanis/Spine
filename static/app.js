@@ -2245,4 +2245,184 @@
       rowObserver.observe(card);
     });
   }
+
+  const randomModal = document.getElementById("random-modal");
+  const randomCover = randomModal?.querySelector("[data-random-cover]");
+  const randomImage = randomModal?.querySelector("[data-random-image]");
+  const randomFallback = randomModal?.querySelector("[data-random-fallback]");
+  const randomTitle = randomModal?.querySelector("[data-random-title]");
+  const randomHltb = randomModal?.querySelector("[data-random-hltb]");
+  const randomOpen = randomModal?.querySelector("[data-random-open]");
+  const randomCoverCache = new Map();
+  let randomRaf = null;
+  let randomLastId = null;
+  let randomToken = 0;
+
+  function randomCandidates() {
+    const script = document.getElementById("random-games");
+    if (!script) return [];
+    try {
+      const parsed = JSON.parse(script.textContent || "[]");
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (error) {
+      return [];
+    }
+  }
+
+  function cancelRandomSpin() {
+    if (randomRaf) {
+      cancelAnimationFrame(randomRaf);
+      randomRaf = null;
+    }
+    randomToken += 1;
+  }
+
+  function pickRandomCandidate(candidates) {
+    let pool = candidates;
+    if (candidates.length > 1 && randomLastId !== null) {
+      const filtered = candidates.filter((item) => item.id !== randomLastId);
+      if (filtered.length) pool = filtered;
+    }
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+
+  function settleRandom(candidate, token) {
+    if (token !== randomToken || !randomModal) return;
+    if (randomTitle) randomTitle.textContent = candidate.title || "Unknown";
+    if (randomFallback) randomFallback.textContent = candidate.title || "Unknown";
+    if (randomHltb) randomHltb.textContent = candidate.time || "No HLTB time";
+    if (randomOpen) {
+      randomOpen.href = candidate.detail_url || "#";
+      randomOpen.hidden = false;
+    }
+    randomModal.classList.remove("is-spinning");
+    randomModal.classList.add("is-revealed");
+    if (randomImage) {
+      randomImage.alt = `${candidate.title} cover art`;
+      randomImage.hidden = true;
+    }
+    if (randomCover) randomCover.classList.remove("is-loaded");
+
+    const applyCover = (url) => {
+      if (token !== randomToken || !randomImage || !randomCover) return;
+      randomImage.onload = () => {
+        if (token === randomToken) randomCover.classList.add("is-loaded");
+      };
+      randomImage.onerror = () => {
+        if (token === randomToken) {
+          randomImage.hidden = true;
+          randomCover.classList.remove("is-loaded");
+        }
+      };
+      randomImage.hidden = false;
+      randomImage.src = url;
+    };
+
+    const cached = randomCoverCache.get(candidate.id);
+    if (cached) {
+      applyCover(cached);
+      return;
+    }
+    fetch(`/games/${candidate.id}/cover`, {
+      headers: { "X-Requested-With": "XMLHttpRequest" },
+    })
+      .then(async (response) => {
+        const data = await response.json().catch(() => null);
+        if (!response.ok || !data || !data.url) throw new Error("No cover");
+        randomCoverCache.set(candidate.id, data.url);
+        applyCover(data.url);
+      })
+      .catch(() => {
+        if (token === randomToken && randomImage) randomImage.hidden = true;
+      });
+  }
+
+  function spinRandomPicker() {
+    if (!randomModal) return;
+    const candidates = randomCandidates();
+    if (!candidates.length) {
+      showToast("No games to pick from.");
+      return;
+    }
+    cancelRandomSpin();
+    const token = randomToken;
+    const finalPick = pickRandomCandidate(candidates);
+    randomLastId = finalPick.id;
+
+    randomModal.classList.remove("is-revealed");
+    randomModal.classList.add("is-spinning");
+    if (randomFallback) randomFallback.textContent = "?";
+    if (randomImage) {
+      randomImage.hidden = true;
+      randomImage.removeAttribute("src");
+    }
+    if (randomCover) randomCover.classList.remove("is-loaded");
+    if (randomHltb) randomHltb.textContent = "\u2014";
+    if (randomOpen) {
+      randomOpen.hidden = true;
+      randomOpen.href = "#";
+    }
+    if (randomTitle) randomTitle.textContent = "Spinning...";
+
+    const started = performance.now();
+    const duration = 1250;
+    let lastUpdate = 0;
+    const step = (now) => {
+      const elapsed = now - started;
+      const progress = Math.min(1, elapsed / duration);
+      const delay = 45 + 250 * Math.pow(progress, 3);
+      if (now - lastUpdate >= delay) {
+        lastUpdate = now;
+        const flick = candidates[Math.floor(Math.random() * candidates.length)];
+        if (randomTitle) randomTitle.textContent = flick.title;
+      }
+      if (progress < 1) {
+        randomRaf = requestAnimationFrame(step);
+      } else {
+        randomRaf = null;
+        settleRandom(finalPick, token);
+      }
+    };
+    randomRaf = requestAnimationFrame(step);
+  }
+
+  function closeRandomPicker() {
+    if (!randomModal) return;
+    cancelRandomSpin();
+    randomModal.classList.remove("is-spinning", "is-revealed");
+    randomModal.close();
+  }
+
+  if (randomModal) {
+    document.addEventListener("click", (event) => {
+      if (event.target.closest("[data-random-picker]")) {
+        event.preventDefault();
+        const candidates = randomCandidates();
+        if (!candidates.length) {
+          showToast("No games to pick from.");
+          return;
+        }
+        if (!randomModal.open) randomModal.showModal();
+        spinRandomPicker();
+        return;
+      }
+      if (event.target.closest("[data-random-again]")) {
+        event.preventDefault();
+        spinRandomPicker();
+        return;
+      }
+      if (event.target.closest("[data-close-random]")) {
+        event.preventDefault();
+        closeRandomPicker();
+      }
+    });
+    randomModal.addEventListener("cancel", cancelRandomSpin);
+    randomModal.addEventListener("close", () => {
+      cancelRandomSpin();
+      randomModal.classList.remove("is-spinning", "is-revealed");
+    });
+    randomModal.addEventListener("click", (event) => {
+      if (event.target === randomModal) closeRandomPicker();
+    });
+  }
 })();

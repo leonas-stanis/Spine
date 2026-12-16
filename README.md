@@ -14,6 +14,7 @@ A personal game collection, backlog, and purchase tracker. Single-user, SQLite-b
 - Steam wishlist sync (no Steam API key required).
 - Time-to-beat lookup from HowLongToBeat in the game modal, plus a **Check HLTB** action on the Backlog that fills missing times for all backlog games while skipping ones already set.
 - Long-running actions (Check HLTB, Sync Steam, Refresh prices) run as background jobs with a live progress modal showing step counts and status.
+- Random game picker on Backlog and Libraries: animated spin, title, cover art, HLTB time, and Spin again.
 - Cached best-price comparisons across Steam and GG.deals retail/keyshop prices on Steam-linked wishlist items, with a dedicated wishlist item modal.
 - Installable PWA with Android/iOS icons, standalone display, and an offline fallback page.
 - Responsive mobile layout, including capsule columns controlled by a slider.

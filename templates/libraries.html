@@ -8,6 +8,7 @@
     <p class="row-hint">{% if view == "capsule" %}Click a capsule for details and editing.{% else %}Right-click a row for actions. Click a row for details. Click a chip to change it.{% endif %}</p>
   </div>
   <div class="head-actions">
+    <button class="button secondary" type="button" data-random-picker>Random game</button>
     <a class="button" href="/libraries/add-title" data-add-modal>Add title</a>
     {% if view != "capsule" %}
       <button class="button secondary select-toggle" type="button" data-select-toggle aria-pressed="false">Select</button>
@@ -34,6 +35,7 @@
 {% endif %}
 
 <div data-results>
+<script id="random-games" type="application/json">{{ random_games|tojson }}</script>
 {% set sort_labels = [("game", "Game"), ("collection", "Collection"), ("system", "System"), ("status", "Status"), ("time", "Time")] %}
 <div class="library-toolbar">
   <span class="muted small">Sort by</span>

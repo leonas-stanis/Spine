@@ -20,7 +20,7 @@ from forms import (
     add_title_form_context,
     library_form_context,
 )
-from game_titles import clean_title
+from game_titles import clean_title, format_minutes
 from validation import FormError
 from web import (
     build_order_by,
@@ -98,6 +98,20 @@ def libraries(request: Request):
 
     error_message = "That game is already in this collection." if error == "duplicate-collection" else None
 
+    random_games = [
+        {
+            "id": int(row["game_id"]),
+            "title": row["canonical_title"],
+            "time": (
+                format_minutes(row["time_to_beat_minutes"])
+                if row["time_to_beat_minutes"] is not None
+                else ""
+            ),
+            "detail_url": f"/games/{row['game_id']}",
+        }
+        for row in rows
+    ]
+
     return templates.TemplateResponse(
         request,
         "libraries.html",
@@ -118,6 +132,7 @@ def libraries(request: Request):
             "sort_links": sort_links,
             "view": view,
             "view_links": view_links,
+            "random_games": random_games,
         },
     )
 

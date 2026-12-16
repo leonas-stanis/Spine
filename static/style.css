@@ -3059,3 +3059,159 @@ html[data-wipe="down"] .page-wipe::after {
 [data-progress-actions][hidden] {
   display: none;
 }
+
+.random-modal {
+  width: min(620px, 94vw);
+}
+
+.random-stage {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 18px;
+  align-items: center;
+}
+
+.random-cover {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: linear-gradient(150deg, rgba(140, 29, 51, 0.55), rgba(18, 8, 13, 0.95));
+  text-align: center;
+}
+
+.random-cover img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+.random-cover.is-loaded img {
+  opacity: 1;
+}
+
+.random-fallback {
+  padding: 12px;
+  color: #f5e9dc;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.random-eyebrow {
+  color: var(--accent);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.random-title {
+  min-height: 2.4em;
+  margin: 6px 0 12px;
+  font-size: 1.35rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.random-hltb-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.random-hltb {
+  padding: 3px 9px;
+  border: 1px solid rgba(212, 163, 95, 0.4);
+  border-radius: 999px;
+  background: rgba(212, 163, 95, 0.08);
+  color: var(--text);
+  font-weight: 700;
+}
+
+.random-modal.is-spinning .random-cover {
+  animation: random-pulse 0.2s ease-in-out infinite alternate;
+}
+
+.random-modal.is-spinning .random-cover::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    120deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.18) 50%,
+    transparent 80%
+  );
+  transform: translateX(-100%);
+  animation: random-sweep 0.55s linear infinite;
+}
+
+.random-modal.is-revealed .random-cover {
+  animation: random-pop 0.42s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+
+@keyframes random-pulse {
+  from {
+    transform: scale(0.97) rotate(-0.6deg);
+    filter: brightness(0.82);
+  }
+  to {
+    transform: scale(1.03) rotate(0.6deg);
+    filter: brightness(1.15);
+  }
+}
+
+@keyframes random-sweep {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes random-pop {
+  0% {
+    transform: scale(0.86);
+    opacity: 0.65;
+  }
+  65% {
+    transform: scale(1.05);
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+[data-random-open][hidden] {
+  display: none;
+}
+
+@media (max-width: 620px) {
+  .random-stage {
+    grid-template-columns: 1fr;
+  }
+
+  .random-cover {
+    max-width: 190px;
+    margin: 0 auto;
+  }
+
+  .random-details {
+    text-align: center;
+  }
+
+  .random-hltb-row {
+    justify-content: center;
+  }
+}

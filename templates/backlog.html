@@ -8,6 +8,7 @@
     <p class="row-hint">{% if view == "capsule" %}Click a capsule for details. Right-click for actions.{% else %}Right-click a row for actions. Click a row for details. Click a chip to change it.{% endif %}</p>
   </div>
   <div class="head-actions">
+    <button class="button secondary" type="button" data-random-picker>Random game</button>
     <button class="button secondary" type="button" data-open-list-stats>Statistics</button>
     {% if view != "capsule" %}
       <button class="button secondary select-toggle" type="button" data-select-toggle aria-pressed="false">Select</button>
@@ -34,6 +35,7 @@
 {% endif %}
 
 <div data-results>
+<script id="random-games" type="application/json">{{ random_games|tojson }}</script>
 {% if view == "capsule" %}
   {% set sort_labels = [("game", "Game"), ("system", "System"), ("play_on", "Play on"), ("status", "Status"), ("time", "Time")] %}
   {% include "_capsule_sortbar.html" %}

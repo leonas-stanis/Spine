@@ -28,7 +28,7 @@ from database import (
     set_game_platforms,
 )
 from forms import backlog_add_from_library_form_context, game_form_context
-from game_titles import clean_title
+from game_titles import clean_title, format_minutes
 from integrations import fetch_hltb_times
 from progress import create_job, finish_job, spawn, update_job
 from validation import FormError
@@ -120,6 +120,20 @@ def backlog(request: Request):
             reverse=direction == "desc",
         )
 
+    random_games = [
+        {
+            "id": int(row["id"]),
+            "title": row["canonical_title"],
+            "time": (
+                format_minutes(row["time_to_beat_minutes"])
+                if row["time_to_beat_minutes"] is not None
+                else ""
+            ),
+            "detail_url": f"/games/{row['id']}",
+        }
+        for row in rows
+    ]
+
     return templates.TemplateResponse(
         request,
         "backlog.html",
@@ -139,6 +153,7 @@ def backlog(request: Request):
             "open_stats": request.query_params.get("stats") == "1",
             "view": view,
             "view_links": view_links,
+            "random_games": random_games,
             "hltb_notice": (request.query_params.get("hltb_notice") or "").strip(),
             "hltb_error": (request.query_params.get("hltb_error") or "").strip(),
         },

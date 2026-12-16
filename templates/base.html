@@ -16,7 +16,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Spine">
   <script src="/static/prefs.js?v=20261208-1"></script>
-  <link rel="stylesheet" href="/static/style.css?v=20261208-14">
+  <link rel="stylesheet" href="/static/style.css?v=20261208-15">
   <script>
     (() => {
       try {
@@ -157,6 +157,34 @@
     </div>
   </dialog>
 
+  <dialog id="random-modal" class="modal random-modal">
+    <div class="modal-body">
+      <div class="modal-head">
+        <h2>Random game</h2>
+        <button type="button" class="modal-close" data-close-random aria-label="Close">&times;</button>
+      </div>
+      <div class="random-stage" data-random-stage>
+        <div class="random-cover" data-random-cover>
+          <img data-random-image alt="" hidden>
+          <span class="random-fallback" data-random-fallback>?</span>
+        </div>
+        <div class="random-details">
+          <span class="random-eyebrow">Random pick</span>
+          <h3 class="random-title" data-random-title>Spinning...</h3>
+          <div class="random-hltb-row">
+            <span class="random-hltb-label">HowLongToBeat</span>
+            <span class="random-hltb" data-random-hltb>&mdash;</span>
+          </div>
+          <div class="form-actions">
+            <button type="button" class="button" data-random-again>Spin again</button>
+            <a class="button secondary" data-random-open href="#" hidden>Open game</a>
+            <button type="button" class="clear" data-close-random>Close</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
   <dialog id="progress-modal" class="modal progress-modal">
     <div class="modal-body">
       <div class="modal-head">
@@ -183,7 +211,7 @@
   </div>
 
   <script id="chip-options" type="application/json">{{ (chip_options if chip_options is defined else {})|tojson }}</script>
-  <script src="/static/app.js?v=20261208-7" defer></script>
+  <script src="/static/app.js?v=20261208-8" defer></script>
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
