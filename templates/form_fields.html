@@ -15,6 +15,24 @@
         </select>
       {% elif field.type == "textarea" %}
         <textarea id="field-{{ field.name }}" name="{{ field.name }}" rows="{{ field.rows or 3 }}"{% if field.required %} required{% endif %}>{{ field.value or "" }}</textarea>
+      {% elif field.hltb_url %}
+        <div class="hltb-row">
+          <input
+            id="field-{{ field.name }}"
+            type="{{ field.type }}"
+            name="{{ field.name }}"
+            value="{{ field.value or '' }}"
+            {% if field.required %}required{% endif %}
+            {% if field.placeholder %}placeholder="{{ field.placeholder }}"{% endif %}
+          >
+          <button
+            type="button"
+            class="button secondary"
+            data-hltb-fetch
+            data-hltb-url="{{ field.hltb_url }}"
+          >Fetch HLTB</button>
+        </div>
+        <p class="field-help" data-hltb-status aria-live="polite">Hours:minutes. Fetch pulls the main story time from HowLongToBeat.</p>
       {% else %}
         <input
           id="field-{{ field.name }}"
@@ -35,6 +53,40 @@
       {% endif %}
     </div>
   {% endfor %}
+
+  {% if game_id %}
+    <div class="field edit-art-field">
+      <label>Cover art</label>
+      <div class="edit-art-row">
+        <img
+          class="edit-art-preview"
+          src="/games/{{ game_id }}/cover"
+          alt=""
+          data-edit-art-preview
+          data-cover-base="/games/{{ game_id }}"
+        >
+        <div class="edit-art-actions">
+          <button
+            type="button"
+            class="button secondary"
+            data-cover-art
+            data-cover-art-base="/games/{{ game_id }}"
+            data-cover-art-title="{{ art_title }}"
+            data-cover-art-mode="sgdb"
+          >Search SteamGridDB…</button>
+          <button
+            type="button"
+            class="button secondary"
+            data-cover-art
+            data-cover-art-base="/games/{{ game_id }}"
+            data-cover-art-title="{{ art_title }}"
+            data-cover-art-mode="igdb"
+          >Pull IGDB cover</button>
+        </div>
+      </div>
+      <p class="field-help">Changes to cover art save immediately.</p>
+    </div>
+  {% endif %}
 
   {% for list_id, options in datalists.items() %}
     <datalist id="{{ list_id }}">

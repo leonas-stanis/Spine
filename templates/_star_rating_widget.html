@@ -1,0 +1,39 @@
+{% macro star_rating(game_id, title, rating, extra_class="") %}
+  {% set current = rating|float if rating is not none else 0 %}
+  <span
+    class="star-rating {{ extra_class }}"
+    data-rating-widget
+    data-rating-game="{{ game_id }}"
+    data-rating-url="/games/{{ game_id }}/field"
+    data-rating-value="{{ rating if rating is not none else '' }}"
+    role="group"
+    aria-label="Rating for {{ title }}"
+  >
+    {% for n in range(1, 6) %}
+      {% set left = n - 0.5 %}
+      {% set right = n %}
+      <span class="star-slot">
+        <span class="star-glyph" aria-hidden="true">★</span>
+        <span
+          class="star-fill"
+          aria-hidden="true"
+          style="width: {% if current >= right %}100{% elif current >= left %}50{% else %}0{% endif %}%;"
+        >★</span>
+        <button
+          type="button"
+          class="star-half star-half-left"
+          data-rating-star="{{ left }}"
+          aria-label="Rate {{ left }} out of 5"
+          aria-pressed="{% if current == left %}true{% else %}false{% endif %}"
+        ></button>
+        <button
+          type="button"
+          class="star-half star-half-right"
+          data-rating-star="{{ right }}"
+          aria-label="Rate {{ right }} out of 5"
+          aria-pressed="{% if current == right %}true{% else %}false{% endif %}"
+        ></button>
+      </span>
+    {% endfor %}
+  </span>
+{% endmacro %}

@@ -16,7 +16,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Spine">
   <script src="/static/prefs.js?v=20261208-1"></script>
-  <link rel="stylesheet" href="/static/style.css?v=20261216-4">
+  <link rel="stylesheet" href="/static/style.css?v=20261216-5">
   <script>
     (() => {
       try {
@@ -120,6 +120,28 @@
     <div class="modal-body"></div>
   </dialog>
 
+  <dialog id="rating-modal" class="modal rating-modal">
+    <div class="modal-body">
+      <div class="modal-head">
+        <h2 data-rating-modal-title>Set rating</h2>
+        <button type="button" class="modal-close" data-close-rating aria-label="Close">×</button>
+      </div>
+      <div class="rating-modal-body">
+        <div
+          class="star-rating star-rating-lg"
+          data-rating-widget
+          data-rating-url=""
+          data-rating-value=""
+          data-rating-game=""
+        ></div>
+        <div class="form-actions">
+          <button type="button" class="clear" data-rating-modal-clear>Clear rating</button>
+          <button type="button" class="clear" data-close-rating>Close</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
   <dialog id="art-modal" class="modal art-modal">
     <div class="modal-body">
       <div class="modal-head">
@@ -210,7 +232,7 @@
   </div>
 
   <script id="chip-options" type="application/json">{{ (chip_options if chip_options is defined else {})|tojson }}</script>
-  <script src="/static/app.js?v=20261216-5" defer></script>
+  <script src="/static/app.js?v=20261216-6" defer></script>
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {

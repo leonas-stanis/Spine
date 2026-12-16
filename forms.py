@@ -43,6 +43,7 @@ def game_form_context(
     if defaults["list_name"] not in LIST_STATUS_CHOICES:
         defaults["list_name"] = list_name
 
+    hltb_url = f"/games/{game['id']}/hltb" if game is not None else ""
     fields = [
         {
             "name": "title",
@@ -92,6 +93,7 @@ def game_form_context(
             "value": defaults["time_to_beat"],
             "placeholder": "13:00",
             "help": "Hours:minutes or hours:minutes:seconds.",
+            "hltb_url": hltb_url,
         },
     ]
     if defaults["list_name"] == "completed":
@@ -116,6 +118,8 @@ def game_form_context(
         "datalists": {"play-devices": devices, "platforms": platforms},
         "active_tab": list_name,
         "cancel_url": f"/{list_name}",
+        "game_id": game["id"] if game is not None else "",
+        "art_title": game["canonical_title"] if game is not None else "",
     }
 
 def library_form_context(

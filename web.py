@@ -22,6 +22,7 @@ def render_form(
     error: str | None = None,
     status_code: int = 200,
     modal: bool = False,
+    **extra: Any,
 ):
     template_name = "form_modal.html" if modal else "form.html"
     if modal:
@@ -41,6 +42,7 @@ def render_form(
             "submit_label": submit_label,
             "error": error,
             "modal": modal,
+            **extra,
         },
         status_code=status_code,
     )

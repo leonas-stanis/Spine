@@ -1326,6 +1326,71 @@ body:has(dialog[open]) .site-header {
   border-top: 1px solid var(--line);
 }
 
+.detail-review {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+
+.detail-review h3 {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.detail-review .record-form {
+  padding: 0;
+}
+
+.rating-modal {
+  width: min(420px, 92vw);
+}
+
+.rating-modal-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  padding: 22px 22px 24px;
+}
+
+.rating-modal-body .form-actions {
+  margin-top: 0;
+}
+
+.star-rating-lg .star-slot {
+  font-size: 2rem;
+}
+
+.edit-art-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.edit-art-preview {
+  width: 84px;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-2);
+}
+
+.edit-art-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.tag .star-rating {
+  vertical-align: middle;
+}
+
 .detail-edit h3 {
   margin: 0 0 12px;
   color: var(--muted);

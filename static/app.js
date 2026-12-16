@@ -6,6 +6,7 @@
   const statsModal = document.getElementById("stats-modal");
   const listStatsModal = document.getElementById("list-stats-modal");
   const detailModal = document.getElementById("detail-modal");
+  const ratingModal = document.getElementById("rating-modal");
   const artModal = document.getElementById("art-modal");
   const selectToggle = document.querySelector("[data-select-toggle]");
   const bulkBar = document.querySelector("[data-bulk-bar]");
@@ -187,6 +188,92 @@
     window.setTimeout(() => row.remove(), 260);
   }
 
+  function syncRatingWidget(widget, numeric) {
+    if (!widget) return;
+    const value = Number(numeric) || 0;
+    widget.querySelectorAll("[data-rating-star]").forEach((star) => {
+      const starValue = Number(star.dataset.ratingStar);
+      const active = Math.abs(starValue - value) < 0.001;
+      star.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+    widget.querySelectorAll(".star-slot").forEach((slot, index) => {
+      const n = index + 1;
+      let width = 0;
+      if (value >= n) width = 100;
+      else if (value >= n - 0.5) width = 50;
+      const fill = slot.querySelector(".star-fill");
+      if (fill) fill.style.width = `${width}%`;
+    });
+  }
+
+  function ensureStarSlots(widget) {
+    if (!widget || widget.querySelector(".star-slot")) return;
+    for (let n = 1; n <= 5; n += 1) {
+      const left = n - 0.5;
+      const right = n;
+      const slot = document.createElement("span");
+      slot.className = "star-slot";
+      const glyph = document.createElement("span");
+      glyph.className = "star-glyph";
+      glyph.setAttribute("aria-hidden", "true");
+      glyph.textContent = "★";
+      const fill = document.createElement("span");
+      fill.className = "star-fill";
+      fill.setAttribute("aria-hidden", "true");
+      fill.textContent = "★";
+      const leftButton = document.createElement("button");
+      leftButton.type = "button";
+      leftButton.className = "star-half star-half-left";
+      leftButton.dataset.ratingStar = String(left);
+      leftButton.setAttribute("aria-label", `Rate ${left} out of 5`);
+      leftButton.setAttribute("aria-pressed", "false");
+      const rightButton = document.createElement("button");
+      rightButton.type = "button";
+      rightButton.className = "star-half star-half-right";
+      rightButton.dataset.ratingStar = String(right);
+      rightButton.setAttribute("aria-label", `Rate ${right} out of 5`);
+      rightButton.setAttribute("aria-pressed", "false");
+      slot.append(glyph, fill, leftButton, rightButton);
+      widget.append(slot);
+    }
+    syncRatingWidget(widget, Number(widget.dataset.ratingValue || 0));
+  }
+
+  function updateRatingEverywhere(gameId, next) {
+    if (!gameId) return;
+    document
+      .querySelectorAll(`[data-rating-widget][data-rating-game="${gameId}"]`)
+      .forEach((widget) => {
+        widget.dataset.ratingValue = next;
+        syncRatingWidget(widget, Number(next) || 0);
+      });
+    document
+      .querySelectorAll(`[data-detail-url$="/games/${gameId}"]`)
+      .forEach((row) => {
+        row.dataset.rating = next;
+      });
+  }
+
+  function openRatingModal(row) {
+    if (!ratingModal) return;
+    const widget = ratingModal.querySelector("[data-rating-widget]");
+    const titleEl = ratingModal.querySelector("[data-rating-modal-title]");
+    if (!widget || !row.dataset.statusUrl) return;
+    const match = /\/games\/(\d+)/.exec(
+      row.dataset.detailUrl || row.dataset.statusUrl || ""
+    );
+    const gameId = match ? match[1] : "";
+    widget.dataset.ratingUrl = row.dataset.statusUrl;
+    widget.dataset.ratingGame = gameId;
+    widget.dataset.ratingValue = row.dataset.rating || "";
+    if (titleEl) {
+      titleEl.textContent = `Rate "${row.dataset.title || "game"}"`;
+    }
+    ensureStarSlots(widget);
+    syncRatingWidget(widget, Number(row.dataset.rating || 0));
+    ratingModal.showModal();
+  }
+
   async function saveRating(widget, value) {
     const url = widget.dataset.ratingUrl;
     if (!url) return;
@@ -213,22 +300,14 @@
       }
       const next = data.value || "";
       widget.dataset.ratingValue = next;
-      const ratingRow = widget.closest("[data-rating]");
-      if (ratingRow) ratingRow.dataset.rating = next;
-      const numeric = Number(next) || 0;
-      widget.querySelectorAll("[data-rating-star]").forEach((star) => {
-        const value = Number(star.dataset.ratingStar);
-        const active = Math.abs(value - numeric) < 0.001;
-        star.setAttribute("aria-pressed", active ? "true" : "false");
-      });
-      widget.querySelectorAll(".star-slot").forEach((slot, index) => {
-        const n = index + 1;
-        let width = 0;
-        if (numeric >= n) width = 100;
-        else if (numeric >= n - 0.5) width = 50;
-        const fill = slot.querySelector(".star-fill");
-        if (fill) fill.style.width = `${width}%`;
-      });
+      const gameId = widget.dataset.ratingGame || "";
+      if (gameId) {
+        updateRatingEverywhere(gameId, next);
+      } else {
+        syncRatingWidget(widget, Number(next) || 0);
+        const ratingRow = widget.closest("[data-rating]");
+        if (ratingRow) ratingRow.dataset.rating = next;
+      }
     } catch (error) {
       showToast("Could not save rating.");
     } finally {
@@ -375,32 +454,7 @@
           })
         );
       } else if (row.dataset.list === "completed") {
-        addMenuAction("Set rating…", () => {
-          const current = row.dataset.rating || "";
-          const input = window.prompt(
-            `Rating for "${title}" (0.5-5 in half-star steps, leave blank to clear):`,
-            current
-          );
-          if (input === null) return;
-          const value = input.trim();
-          if (value) {
-            const numeric = Number(value);
-            if (
-              !Number.isFinite(numeric) ||
-              numeric < 0.5 ||
-              numeric > 5 ||
-              !Number.isInteger(numeric * 2)
-            ) {
-              showToast("Choose a rating from 0.5 to 5 in half-star steps.");
-              return;
-            }
-          }
-          submitForm(row.dataset.statusUrl, {
-            field: "rating",
-            value,
-            return_to: currentReturnTo(),
-          });
-        });
+        addMenuAction("Set rating…", () => openRatingModal(row));
         addMenuAction("Move to Backlog", () =>
           submitForm(row.dataset.statusUrl, { field: "status", value: "unplayed" })
         );
@@ -786,6 +840,12 @@
     });
   }
 
+  if (ratingModal) {
+    ratingModal.addEventListener("click", (event) => {
+      if (event.target === ratingModal) ratingModal.close();
+    });
+  }
+
   if (artModal) {
     artModal.addEventListener("click", (event) => {
       if (event.target === artModal) artModal.close();
@@ -802,6 +862,24 @@
   }
 
   document.addEventListener("click", (event) => {
+    const coverArtButton = event.target.closest("[data-cover-art]");
+    if (coverArtButton) {
+      event.preventDefault();
+      openCoverArt(
+        coverArtButton.dataset.coverArtBase || "",
+        coverArtButton.dataset.coverArtTitle || "",
+        coverArtButton.dataset.coverArtMode || "sgdb"
+      );
+      return;
+    }
+    if (event.target.closest("[data-close-rating]") && ratingModal && ratingModal.open) {
+      ratingModal.close();
+    }
+    if (event.target.closest("[data-rating-modal-clear]") && ratingModal && ratingModal.open) {
+      const widget = ratingModal.querySelector("[data-rating-widget]");
+      if (widget && widget.dataset.ratingUrl) saveRating(widget, "");
+      return;
+    }
     if (event.target.closest("[data-close-modal]") && modal && modal.open) {
       modal.close();
     }
@@ -1970,6 +2048,11 @@
           },
           { once: true }
         );
+        image.src = url;
+      });
+    document
+      .querySelectorAll(`img[data-edit-art-preview][data-cover-base="${base}"]`)
+      .forEach((image) => {
         image.src = url;
       });
   }

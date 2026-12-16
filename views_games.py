@@ -26,7 +26,7 @@ from validation import (
     parse_optional_duration,
     parse_optional_rating,
 )
-from web import safe_return_to
+from web import is_ajax, read_form, safe_return_to
 
 
 def _game_detail_context(
@@ -172,6 +172,7 @@ def _game_detail_context(
         "form_values": form_values or {},
         "status_options": [("", "No status")]
         + [(value, label) for value, label in STATUS_LABELS.items()],
+        "is_modal": request.query_params.get("modal") == "1",
     }
 
 
@@ -183,6 +184,27 @@ def game_detail(request: Request):
         if request.query_params.get("modal") == "1"
         else "game_detail.html",
         context,
+    )
+
+
+async def game_note_update(request: Request):
+    game_id = request.path_params["game_id"]
+    data = await read_form(request)
+    note = (data.get("note") or "").strip() or None
+    with db(write=True) as connection:
+        game = get_game(connection, game_id)
+        if not game:
+            raise HTTPException(status_code=404)
+        connection.execute(
+            "UPDATE games SET note = ?, updated_at = datetime('now') WHERE id = ?",
+            (note, game_id),
+        )
+    if is_ajax(request):
+        context = _game_detail_context(request, game_id)
+        return templates.TemplateResponse(request, "game_detail_modal.html", context)
+    return RedirectResponse(
+        safe_return_to(data.get("return_to"), f"/games/{game_id}"),
+        status_code=303,
     )
 
 

@@ -55,6 +55,7 @@ from views_games import (
     game_hltb,
     game_igdb_cover,
     game_igdb_cover_save,
+    game_note_update,
     game_sgdb_games,
 )
 from views_libraries import (
@@ -151,6 +152,7 @@ routes = [
     Route("/games/{game_id:int}/igdb-cover", game_igdb_cover_save, methods=["POST"]),
     Route("/bulk", bulk_action, methods=["POST"]),
     Route("/games/{game_id:int}/details", game_details_update, methods=["POST"]),
+    Route("/games/{game_id:int}/note", game_note_update, methods=["POST"]),
     Route("/games/{game_id:int}/field", update_game_field, methods=["POST"]),
     Route("/games/{game_id:int}/delete", delete_game_from_database, methods=["POST"]),
     Route("/libraries", libraries),
