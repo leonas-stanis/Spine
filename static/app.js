@@ -795,6 +795,10 @@
       const separator = url.includes("?") ? "&" : "?";
       const response = await fetch(`${url}${separator}modal=1`);
       modalBody.innerHTML = await response.text();
+      const firstField = modalBody.querySelector(
+        "select, input:not([type='hidden']), textarea"
+      );
+      if (firstField) firstField.focus({ preventScroll: true });
     } catch (error) {
       modalBody.innerHTML = '<p class="alert modal-loading">Could not load the edit form.</p>';
     }
