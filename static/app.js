@@ -809,11 +809,48 @@
     });
   }
 
+  function detailModalSkeleton() {
+    return `
+      <div class="modal-head">
+        <span class="skeleton detail-skeleton-title"></span>
+        <button type="button" class="modal-close" data-close-detail aria-label="Close">×</button>
+      </div>
+      <div class="detail-modal-body detail-skeleton">
+        <div class="detail-skeleton-meta">
+          <span class="skeleton detail-skeleton-pill"></span>
+          <span class="skeleton detail-skeleton-pill"></span>
+          <span class="skeleton detail-skeleton-pill"></span>
+          <span class="skeleton detail-skeleton-pill detail-skeleton-pill-wide"></span>
+        </div>
+        <div class="detail-skeleton-layout">
+          <span class="skeleton detail-skeleton-cover"></span>
+          <div class="detail-skeleton-info">
+            <span class="skeleton detail-skeleton-line detail-skeleton-heading"></span>
+            <span class="skeleton detail-skeleton-line"></span>
+            <span class="skeleton detail-skeleton-line"></span>
+            <span class="skeleton detail-skeleton-line detail-skeleton-line-short"></span>
+            <span class="skeleton detail-skeleton-divider"></span>
+            <div class="detail-skeleton-facts">
+              <span class="skeleton detail-skeleton-fact"></span>
+              <span class="skeleton detail-skeleton-fact"></span>
+              <span class="skeleton detail-skeleton-fact"></span>
+              <span class="skeleton detail-skeleton-fact"></span>
+            </div>
+          </div>
+        </div>
+        <div class="detail-skeleton-review">
+          <span class="skeleton detail-skeleton-line detail-skeleton-line-short"></span>
+          <span class="skeleton detail-skeleton-review-box"></span>
+        </div>
+      </div>
+    `;
+  }
+
   async function openDetailModal(url) {
     if (!detailModal || !detailModalBody) return;
     detailRequestId += 1;
     const requestId = detailRequestId;
-    detailModalBody.innerHTML = '<p class="muted modal-loading">Loading…</p>';
+    detailModalBody.innerHTML = detailModalSkeleton();
     detailModal.showModal();
     try {
       const separator = url.includes("?") ? "&" : "?";
