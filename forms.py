@@ -6,6 +6,7 @@ from typing import Any
 from config import LIST_LABELS, LIST_OPTIONS, LIST_STATUS_CHOICES, PLATFORM_OPTIONS
 from database import game_titles, store_names
 from game_titles import format_minutes
+from validation import format_rating
 
 
 def game_form_context(
@@ -24,7 +25,7 @@ def game_form_context(
             "systems": game["systems"] or "",
             "play_on": game["play_device"] or "",
             "time_to_beat": format_minutes(game["time_to_beat_minutes"]) if game["time_to_beat_minutes"] is not None else "",
-            "rating": str(game["rating"]) if game["rating"] is not None else "",
+            "rating": format_rating(game["rating"]),
         }
         verb = "Edit"
     else:
@@ -102,8 +103,8 @@ def game_form_context(
                 "value": defaults["rating"],
                 "options": [("", "No rating")]
                 + [
-                    (str(n), f"{'★' * n}{'☆' * (5 - n)} ({n})")
-                    for n in range(1, 6)
+                    (f"{n / 2:g}", f"{n / 2:g} / 5")
+                    for n in range(1, 11)
                 ],
             }
         )

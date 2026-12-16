@@ -1556,24 +1556,51 @@ html.capsule-text-hidden .capsule-info {
   opacity: 0.6;
 }
 
-.star-button {
-  padding: 0 2px;
+.star-slot {
+  position: relative;
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  font-size: 1.1rem;
+  line-height: 1;
+  color: var(--muted);
+}
+
+.star-glyph,
+.star-fill {
+  position: absolute;
+  inset: 0;
+  line-height: 1;
+}
+
+.star-fill {
+  overflow: hidden;
+  color: #e8c688;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.star-half {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  padding: 0;
   border: 0;
   background: transparent;
-  color: var(--muted);
-  font-size: 1.05rem;
-  line-height: 1;
   cursor: pointer;
-  transition: color 0.15s ease, transform 0.15s ease;
 }
 
-.star-button.is-filled {
-  color: #e8c688;
+.star-half-left {
+  left: 0;
 }
 
-.star-button:hover {
+.star-half-right {
+  right: 0;
+}
+
+.star-slot:hover {
   color: var(--accent);
-  transform: scale(1.12);
 }
 
 .rating-cell {
@@ -1581,20 +1608,22 @@ html.capsule-text-hidden .capsule-info {
   vertical-align: middle;
 }
 
-.capsule-stars .star-button {
+.capsule-stars .star-slot {
+  font-size: 0.95rem;
   color: rgba(255, 255, 255, 0.55);
-  font-size: 0.9rem;
   text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
 }
 
-.capsule-stars .star-button.is-filled {
+.capsule-stars .star-fill {
   color: #f0c36b;
 }
 
-.star-display {
-  color: #e8c688;
-  letter-spacing: 1px;
-  white-space: nowrap;
+.star-display .star-slot {
+  cursor: default;
+}
+
+.star-display .star-slot:hover {
+  color: var(--muted);
 }
 
 .price-credit {

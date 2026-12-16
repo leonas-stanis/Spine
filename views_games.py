@@ -20,7 +20,12 @@ from integrations import (
     fetch_steam_capsule,
     get_game_media,
 )
-from validation import FormError, parse_optional_duration
+from validation import (
+    FormError,
+    format_rating,
+    parse_optional_duration,
+    parse_optional_rating,
+)
 from web import safe_return_to
 
 
@@ -139,7 +144,10 @@ def _game_detail_context(
     if form_values is not None and "rating" in form_values:
         rating_value = form_values.get("rating", "")
     elif game["rating"] is not None:
-        rating_value = str(game["rating"])
+        rating_value = format_rating(game["rating"])
+    rating_options = [("", "No rating")] + [
+        (f"{n / 2:g}", f"{n / 2:g} / 5") for n in range(1, 11)
+    ]
 
     return {
         "request": request,
@@ -147,6 +155,7 @@ def _game_detail_context(
         "game": game,
         "time_to_beat_value": time_to_beat_value,
         "rating_value": rating_value,
+        "rating_options": rating_options,
         "collections": collections,
         "library_item": library_item,
         "collection_options": collection_options,
@@ -452,14 +461,7 @@ async def game_details_update(request: Request):
         has_rating = "rating" in data
         rating = None
         if has_rating:
-            rating_raw = (data.get("rating") or "").strip()
-            if rating_raw:
-                try:
-                    rating = int(rating_raw)
-                except ValueError as exc:
-                    raise FormError("Choose a valid rating.") from exc
-                if rating < 1 or rating > 5:
-                    raise FormError("Choose a valid rating.")
+            rating = parse_optional_rating(data.get("rating") or "")
 
         with db(write=True) as connection:
             game = get_game(connection, game_id)

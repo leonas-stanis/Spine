@@ -2,7 +2,7 @@
 {% block title %}Completed · Spine{% endblock %}
 {% block content %}
 {% macro star_rating(row, extra_class="") %}
-  {% set current = row["rating"] or 0 %}
+  {% set current = row["rating"]|float if row["rating"] is not none else 0 %}
   <div
     class="star-rating {{ extra_class }}"
     data-rating-widget
@@ -12,13 +12,30 @@
     aria-label="Rating for {{ row['canonical_title'] }}"
   >
     {% for n in range(1, 6) %}
-      <button
-        type="button"
-        class="star-button{% if n <= current %} is-filled{% endif %}"
-        data-rating-star="{{ n }}"
-        aria-label="{{ n }} star{% if n != 1 %}s{% endif %}"
-        aria-pressed="{% if n <= current %}true{% else %}false{% endif %}"
-      >{% if n <= current %}★{% else %}☆{% endif %}</button>
+      {% set left = n - 0.5 %}
+      {% set right = n - 0 %}
+      <span class="star-slot">
+        <span class="star-glyph" aria-hidden="true">★</span>
+        <span
+          class="star-fill"
+          aria-hidden="true"
+          style="width: {% if current >= right %}100{% elif current >= left %}50{% else %}0{% endif %}%;"
+        >★</span>
+        <button
+          type="button"
+          class="star-half star-half-left"
+          data-rating-star="{{ left }}"
+          aria-label="Rate {{ left }} out of 5"
+          aria-pressed="{% if current == left %}true{% else %}false{% endif %}"
+        ></button>
+        <button
+          type="button"
+          class="star-half star-half-right"
+          data-rating-star="{{ right }}"
+          aria-label="Rate {{ right }} out of 5"
+          aria-pressed="{% if current == right %}true{% else %}false{% endif %}"
+        ></button>
+      </span>
     {% endfor %}
   </div>
 {% endmacro %}

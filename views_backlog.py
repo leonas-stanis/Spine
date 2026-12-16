@@ -33,7 +33,7 @@ from forms import add_from_library_form_context, game_form_context
 from game_titles import clean_title, format_minutes
 from integrations import fetch_hltb_times
 from progress import create_job, finish_job, spawn, update_job
-from validation import FormError
+from validation import FormError, format_rating, parse_optional_rating
 from web import (
     build_order_by,
     build_sort_links,
@@ -503,16 +503,10 @@ async def update_game_field(request: Request):
             return RedirectResponse(target, status_code=303)
 
         if field == "rating":
-            raw = (data.get("value") or "").strip()
-            if raw in {"", "0"}:
-                rating = None
-            else:
-                try:
-                    rating = int(raw)
-                except ValueError:
-                    raise HTTPException(status_code=400)
-                if rating < 1 or rating > 5:
-                    raise HTTPException(status_code=400)
+            try:
+                rating = parse_optional_rating(data.get("value") or "")
+            except FormError:
+                raise HTTPException(status_code=400)
             connection.execute(
                 "UPDATE games SET rating = ?, updated_at = datetime('now') WHERE id = ?",
                 (rating, game_id),
@@ -520,7 +514,7 @@ async def update_game_field(request: Request):
             if is_ajax(request):
                 return chip_json(
                     field,
-                    "" if rating is None else str(rating),
+                    format_rating(rating),
                     display="",
                 )
             target = safe_return_to(

@@ -217,11 +217,17 @@
       if (ratingRow) ratingRow.dataset.rating = next;
       const numeric = Number(next) || 0;
       widget.querySelectorAll("[data-rating-star]").forEach((star) => {
-        const n = Number(star.dataset.ratingStar);
-        const filled = n <= numeric;
-        star.classList.toggle("is-filled", filled);
-        star.setAttribute("aria-pressed", filled ? "true" : "false");
-        star.textContent = filled ? "\u2605" : "\u2606";
+        const value = Number(star.dataset.ratingStar);
+        const active = Math.abs(value - numeric) < 0.001;
+        star.setAttribute("aria-pressed", active ? "true" : "false");
+      });
+      widget.querySelectorAll(".star-slot").forEach((slot, index) => {
+        const n = index + 1;
+        let width = 0;
+        if (numeric >= n) width = 100;
+        else if (numeric >= n - 0.5) width = 50;
+        const fill = slot.querySelector(".star-fill");
+        if (fill) fill.style.width = `${width}%`;
       });
     } catch (error) {
       showToast("Could not save rating.");
@@ -372,14 +378,22 @@
         addMenuAction("Set rating…", () => {
           const current = row.dataset.rating || "";
           const input = window.prompt(
-            `Rating for "${title}" (1-5, leave blank to clear):`,
+            `Rating for "${title}" (0.5-5 in half-star steps, leave blank to clear):`,
             current
           );
           if (input === null) return;
           const value = input.trim();
-          if (value && !/^[1-5]$/.test(value)) {
-            showToast("Choose a rating from 1 to 5.");
-            return;
+          if (value) {
+            const numeric = Number(value);
+            if (
+              !Number.isFinite(numeric) ||
+              numeric < 0.5 ||
+              numeric > 5 ||
+              !Number.isInteger(numeric * 2)
+            ) {
+              showToast("Choose a rating from 0.5 to 5 in half-star steps.");
+              return;
+            }
           }
           submitForm(row.dataset.statusUrl, {
             field: "rating",
@@ -585,8 +599,12 @@
       const widget = ratingStar.closest("[data-rating-widget]");
       if (!widget || widget.classList.contains("is-saving")) return;
       const selected = ratingStar.dataset.ratingStar || "";
-      const current = widget.dataset.ratingValue || "";
-      saveRating(widget, current === selected ? "" : selected);
+      const current = Number(widget.dataset.ratingValue || 0);
+      const numeric = Number(selected);
+      saveRating(
+        widget,
+        Math.abs(current - numeric) < 0.001 ? "" : selected
+      );
       return;
     }
 

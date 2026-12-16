@@ -47,3 +47,23 @@ def parse_optional_duration(value: str) -> int | None:
         return parse_duration(value)
     except ValueError as exc:
         raise FormError(str(exc)) from exc
+
+
+def parse_optional_rating(value: str) -> float | None:
+    text = (value or "").strip()
+    if not text or text in {"0", "0.0"}:
+        return None
+    try:
+        rating = float(text)
+    except ValueError as exc:
+        raise FormError("Choose a rating from 0.5 to 5.") from exc
+    if rating < 0.5 or rating > 5 or (rating * 2) % 1 != 0:
+        raise FormError("Choose a rating in 0.5 increments from 0.5 to 5.")
+    return rating
+
+
+def format_rating(value: float | int | None) -> str:
+    if value is None:
+        return ""
+    number = float(value)
+    return f"{number:g}"

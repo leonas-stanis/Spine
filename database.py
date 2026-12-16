@@ -30,6 +30,7 @@ from validation import (
     FormError,
     parse_optional_date,
     parse_optional_duration,
+    parse_optional_rating,
     parse_price,
     required_text,
 )
@@ -597,16 +598,7 @@ def save_game(
         raise FormError("Completed games must be Completed or Dropped.")
     time_to_beat = parse_optional_duration(data.get("time_to_beat", ""))
     has_rating = "rating" in data
-    rating = None
-    if has_rating:
-        rating_raw = (data.get("rating") or "").strip()
-        if rating_raw:
-            try:
-                rating = int(rating_raw)
-            except ValueError as exc:
-                raise FormError("Choose a valid rating.") from exc
-            if rating < 1 or rating > 5:
-                raise FormError("Choose a valid rating.")
+    rating = parse_optional_rating(data.get("rating") or "") if has_rating else None
     key = identity_key(title)
     if not key:
         raise FormError("That title cannot be used.")
