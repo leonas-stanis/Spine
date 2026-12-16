@@ -101,6 +101,32 @@
     }, 3500);
   }
 
+  function dismissAlert(alert) {
+    if (!alert.isConnected || alert.classList.contains("is-dismissing")) return;
+    alert.classList.add("is-dismissing");
+    window.setTimeout(() => alert.remove(), 200);
+  }
+
+  function setupDismissableAlerts() {
+    document.querySelectorAll(".alert.is-success").forEach((alert) => {
+      if (alert.dataset.dismissable) return;
+      alert.dataset.dismissable = "true";
+      alert.style.setProperty("--alert-duration", "8000ms");
+      const closeButton = document.createElement("button");
+      closeButton.type = "button";
+      closeButton.className = "alert-close";
+      closeButton.setAttribute("aria-label", "Dismiss notification");
+      closeButton.innerHTML = "&times;";
+      closeButton.addEventListener("click", () => dismissAlert(alert));
+      alert.appendChild(closeButton);
+      const progress = document.createElement("div");
+      progress.className = "alert-progress";
+      progress.setAttribute("aria-hidden", "true");
+      progress.addEventListener("animationend", () => dismissAlert(alert));
+      alert.appendChild(progress);
+    });
+  }
+
   function rememberChipOption(chip, value) {
     if (!value) return;
     const key = chip.dataset.options;
@@ -2467,4 +2493,6 @@
       menu.open = false;
     });
   });
+
+  setupDismissableAlerts();
 })();
