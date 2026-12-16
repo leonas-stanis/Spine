@@ -1546,6 +1546,51 @@ html.capsule-text-hidden .capsule-info {
   white-space: nowrap;
 }
 
+.star-rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+}
+
+.star-rating.is-saving {
+  opacity: 0.6;
+}
+
+.star-button {
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 1.05rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: color 0.15s ease, transform 0.15s ease;
+}
+
+.star-button.is-filled {
+  color: #e8c688;
+}
+
+.star-button:hover {
+  color: var(--accent);
+  transform: scale(1.12);
+}
+
+.rating-cell {
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.capsule-stars .star-button {
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 0.9rem;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
+}
+
+.capsule-stars .star-button.is-filled {
+  color: #f0c36b;
+}
+
 .price-credit {
   margin: 4px 0 0;
   color: var(--muted);

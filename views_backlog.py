@@ -10,6 +10,7 @@ from starlette.responses import JSONResponse, RedirectResponse
 from config import (
     BACKLOG_SORTS,
     BACKLOG_STATUS_OPTIONS,
+    COMPLETED_SORTS,
     COMPLETED_STATUS_OPTIONS,
     PLATFORMS_SUBQUERY,
     STATUS_LABELS,
@@ -288,12 +289,12 @@ def completed(request: Request):
     if view not in {"table", "capsule"}:
         view = "table"
     view_links = build_view_links(request)
-    sort, direction = parse_sort(request, BACKLOG_SORTS, "status", "asc")
-    order_by = build_order_by(BACKLOG_SORTS[sort], direction, "g.sort_title ASC")
+    sort, direction = parse_sort(request, COMPLETED_SORTS, "status", "asc")
+    order_by = build_order_by(COMPLETED_SORTS[sort], direction, "g.sort_title ASC")
     sort_links = build_sort_links(
         "/completed",
         {"q": q, "status": status, "view": view},
-        BACKLOG_SORTS,
+        COMPLETED_SORTS,
         sort,
         direction,
     )
@@ -307,6 +308,7 @@ def completed(request: Request):
             g.id,
             g.canonical_title,
             g.status,
+            g.rating,
             g.time_to_beat_minutes,
             pd.name AS play_device,
             {PLATFORMS_SUBQUERY} AS platforms
@@ -497,6 +499,32 @@ async def update_game_field(request: Request):
             target = f"/{list_name}"
             if game["list_name"] == list_name:
                 target = safe_return_to(return_to, target)
+            return RedirectResponse(target, status_code=303)
+
+        if field == "rating":
+            raw = (data.get("value") or "").strip()
+            if raw in {"", "0"}:
+                rating = None
+            else:
+                try:
+                    rating = int(raw)
+                except ValueError:
+                    raise HTTPException(status_code=400)
+                if rating < 1 or rating > 5:
+                    raise HTTPException(status_code=400)
+            connection.execute(
+                "UPDATE games SET rating = ?, updated_at = datetime('now') WHERE id = ?",
+                (rating, game_id),
+            )
+            if is_ajax(request):
+                return chip_json(
+                    field,
+                    "" if rating is None else str(rating),
+                    display="",
+                )
+            target = safe_return_to(
+                return_to, f"/{game['list_name'] or 'completed'}"
+            )
             return RedirectResponse(target, status_code=303)
 
         if field == "play_on":

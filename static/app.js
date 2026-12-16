@@ -187,6 +187,48 @@
     window.setTimeout(() => row.remove(), 260);
   }
 
+  async function saveRating(widget, value) {
+    const url = widget.dataset.ratingUrl;
+    if (!url) return;
+    widget.classList.add("is-saving");
+    widget.setAttribute("aria-busy", "true");
+    try {
+      const response = await fetch(url, {
+        method: "POST",
+        body: new URLSearchParams({
+          field: "rating",
+          value,
+          return_to: currentReturnTo(),
+        }),
+        headers: { "X-Requested-With": "XMLHttpRequest" },
+      });
+      let data = null;
+      try {
+        data = await response.json();
+      } catch (error) {
+        data = null;
+      }
+      if (!response.ok || !data || data.ok === false) {
+        throw new Error("rating failed");
+      }
+      const next = data.value || "";
+      widget.dataset.ratingValue = next;
+      const numeric = Number(next) || 0;
+      widget.querySelectorAll("[data-rating-star]").forEach((star) => {
+        const n = Number(star.dataset.ratingStar);
+        const filled = n <= numeric;
+        star.classList.toggle("is-filled", filled);
+        star.setAttribute("aria-pressed", filled ? "true" : "false");
+        star.textContent = filled ? "\u2605" : "\u2606";
+      });
+    } catch (error) {
+      showToast("Could not save rating.");
+    } finally {
+      widget.classList.remove("is-saving");
+      widget.removeAttribute("aria-busy");
+    }
+  }
+
   async function updateChip(chip, value) {
     const field = chip.dataset.chipField;
     const url = chip.dataset.chipUrl;
@@ -517,6 +559,17 @@
   );
 
   document.addEventListener("click", (event) => {
+    const ratingStar = event.target.closest("[data-rating-star]");
+    if (ratingStar) {
+      event.preventDefault();
+      const widget = ratingStar.closest("[data-rating-widget]");
+      if (!widget || widget.classList.contains("is-saving")) return;
+      const selected = ratingStar.dataset.ratingStar || "";
+      const current = widget.dataset.ratingValue || "";
+      saveRating(widget, current === selected ? "" : selected);
+      return;
+    }
+
     const capsuleSelect = event.target.closest("[data-capsule-select]");
     if (capsuleSelect) {
       event.preventDefault();

@@ -1,11 +1,32 @@
 {% extends "base.html" %}
 {% block title %}Completed · Spine{% endblock %}
 {% block content %}
+{% macro star_rating(row, extra_class="") %}
+  {% set current = row["rating"] or 0 %}
+  <div
+    class="star-rating {{ extra_class }}"
+    data-rating-widget
+    data-rating-url="/games/{{ row['id'] }}/field"
+    data-rating-value="{{ row['rating'] if row['rating'] is not none else '' }}"
+    role="group"
+    aria-label="Rating for {{ row['canonical_title'] }}"
+  >
+    {% for n in range(1, 6) %}
+      <button
+        type="button"
+        class="star-button{% if n <= current %} is-filled{% endif %}"
+        data-rating-star="{{ n }}"
+        aria-label="{{ n }} star{% if n != 1 %}s{% endif %}"
+        aria-pressed="{% if n <= current %}true{% else %}false{% endif %}"
+      >{% if n <= current %}★{% else %}☆{% endif %}</button>
+    {% endfor %}
+  </div>
+{% endmacro %}
 <div class="page-head">
   <div>
     <h1>Completed</h1>
     <p class="muted"><span data-result-count>{{ rows|length }}</span> games</p>
-    <p class="row-hint">{% if view == "capsule" %}Click a capsule for details. Right-click for actions.{% else %}Right-click a row for actions. Click a row for details. Click a chip to change it.{% endif %}</p>
+    <p class="row-hint">{% if view == "capsule" %}Click a capsule for details. Click stars to rate. Right-click for actions.{% else %}Right-click a row for actions. Click a row for details. Click a chip to change it. Click stars to rate.{% endif %}</p>
   </div>
   <div class="head-actions">
     <details class="action-menu">
@@ -32,7 +53,7 @@
 
 <div data-results>
 {% if view == "capsule" %}
-  {% set sort_labels = [("game", "Game"), ("system", "System"), ("play_on", "Play on"), ("status", "Status"), ("time", "Time")] %}
+  {% set sort_labels = [("game", "Game"), ("system", "System"), ("play_on", "Play on"), ("status", "Status"), ("rating", "Rating"), ("time", "Time")] %}
   {% include "_capsule_sortbar.html" %}
   {% for group in completed_groups %}
     <section class="capsule-group">
@@ -78,6 +99,7 @@
                     <span class="capsule-pill">{{ row["play_device"] }}</span>
                   {% endif %}
                 </div>
+                {{ star_rating(row, "capsule-stars") }}
               </div>
             </div>
           </article>
@@ -97,13 +119,14 @@
         <th><a class="sort-link{% if sort == "system" %} active{% endif %}" href="{{ sort_links["system"] }}">System{% if sort == "system" %}<span class="sort-arrow">{% if dir == "asc" %}&uarr;{% else %}&darr;{% endif %}</span>{% endif %}</a></th>
         <th><a class="sort-link{% if sort == "play_on" %} active{% endif %}" href="{{ sort_links["play_on"] }}">Play on{% if sort == "play_on" %}<span class="sort-arrow">{% if dir == "asc" %}&uarr;{% else %}&darr;{% endif %}</span>{% endif %}</a></th>
         <th><a class="sort-link{% if sort == "status" %} active{% endif %}" href="{{ sort_links["status"] }}">Status{% if sort == "status" %}<span class="sort-arrow">{% if dir == "asc" %}&uarr;{% else %}&darr;{% endif %}</span>{% endif %}</a></th>
+        <th><a class="sort-link{% if sort == "rating" %} active{% endif %}" href="{{ sort_links["rating"] }}">Rating{% if sort == "rating" %}<span class="sort-arrow">{% if dir == "asc" %}&uarr;{% else %}&darr;{% endif %}</span>{% endif %}</a></th>
         <th class="num"><a class="sort-link{% if sort == "time" %} active{% endif %}" href="{{ sort_links["time"] }}">Time to beat{% if sort == "time" %}<span class="sort-arrow">{% if dir == "asc" %}&uarr;{% else %}&darr;{% endif %}</span>{% endif %}</a></th>
       </tr>
     </thead>
     <tbody>
       {% for group in completed_groups %}
         <tr class="purchase-group">
-          <td colspan="6">
+          <td colspan="7">
             <div class="purchase-group-inner">
               <span class="purchase-group-date">{{ group.label }}</span>
               <span class="purchase-group-stats">{{ group.count }} game{% if group.count != 1 %}s{% endif %}</span>
@@ -158,11 +181,12 @@
                 data-add="0"
               >{{ row["status"]|status_label }}</button>
             </td>
+            <td class="rating-cell">{{ star_rating(row) }}</td>
             <td class="num">{{ row["time_to_beat_minutes"]|hms }}</td>
           </tr>
         {% endfor %}
       {% else %}
-        <tr><td colspan="6" class="empty">No games matched.</td></tr>
+        <tr><td colspan="7" class="empty">No games matched.</td></tr>
       {% endfor %}
     </tbody>
   </table>

@@ -90,6 +90,10 @@ BACKLOG_SORTS = {
     "status": "g.status COLLATE NOCASE",
     "time": "g.time_to_beat_minutes",
 }
+COMPLETED_SORTS = {
+    **BACKLOG_SORTS,
+    "rating": "g.rating",
+}
 LIBRARY_SORTS = {
     "game": "g.sort_title",
     "collection": "lc.name COLLATE NOCASE",

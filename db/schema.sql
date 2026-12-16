@@ -49,6 +49,7 @@ CREATE TABLE games (
     time_to_beat_minutes INTEGER,
     play_device_id       INTEGER REFERENCES play_devices(id),
     note                 TEXT,
+    rating               INTEGER,
     created_at           TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at           TEXT NOT NULL DEFAULT (datetime('now'))
 );

@@ -126,6 +126,7 @@ def _ensure_status_schema(connection: sqlite3.Connection) -> None:
                     time_to_beat_minutes INTEGER,
                     play_device_id       INTEGER REFERENCES play_devices(id),
                     note                 TEXT,
+                    rating               INTEGER,
                     created_at           TEXT NOT NULL DEFAULT (datetime('now')),
                     updated_at           TEXT NOT NULL DEFAULT (datetime('now'))
                 )
@@ -144,6 +145,7 @@ def _ensure_status_schema(connection: sqlite3.Connection) -> None:
                     time_to_beat_minutes,
                     play_device_id,
                     note,
+                    rating,
                     created_at,
                     updated_at
                 )
@@ -158,6 +160,7 @@ def _ensure_status_schema(connection: sqlite3.Connection) -> None:
                     time_to_beat_minutes,
                     play_device_id,
                     note,
+                    rating,
                     created_at,
                     updated_at
                 FROM games_old
@@ -186,6 +189,9 @@ def db_connect() -> sqlite3.Connection:
     }
     if "note" not in columns:
         connection.execute("ALTER TABLE games ADD COLUMN note TEXT")
+        connection.commit()
+    if "rating" not in columns:
+        connection.execute("ALTER TABLE games ADD COLUMN rating INTEGER")
         connection.commit()
     _ensure_status_schema(connection)
     connection.execute(
