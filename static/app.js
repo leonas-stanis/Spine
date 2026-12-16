@@ -892,6 +892,11 @@
           window.location.href = response.url;
           return;
         }
+        if (!response.ok) throw new Error("Could not save changes.");
+        if (form.hasAttribute("data-close-on-save")) {
+          if (detailModal.open) detailModal.close();
+          return;
+        }
         const html = await response.text();
         if (detailModal.open && detailModalBody) {
           detailModalBody.innerHTML = html;
