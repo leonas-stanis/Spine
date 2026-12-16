@@ -8,9 +8,14 @@
     <p class="row-hint">{% if view == "capsule" %}Click a capsule for details. Right-click for actions.{% else %}Right-click a row for actions. Click a row for details. Click the store chip to change it.{% endif %}</p>
   </div>
   <div class="head-actions">
-    <button class="button secondary" type="button" data-open-stats>Statistics</button>
-    <button class="button secondary select-toggle" type="button" data-select-toggle aria-pressed="false">Select</button>
     <a class="button" href="/purchases/new" data-add-modal>Add purchase</a>
+    <details class="action-menu">
+      <summary class="button secondary">Actions</summary>
+      <div class="action-menu-panel">
+        <button class="action-menu-item" type="button" data-open-stats>Statistics</button>
+        <button class="action-menu-item select-toggle" type="button" data-select-toggle aria-pressed="false">Select</button>
+      </div>
+    </details>
     {% include "_view_toggle.html" %}
     {% if view == "capsule" %}{% include "_capsule_text_toggle.html" %}{% include "_capsule_columns.html" %}{% endif %}
     <div class="filters">

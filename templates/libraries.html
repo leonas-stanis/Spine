@@ -11,7 +11,12 @@
     <button class="button secondary" type="button" data-random-picker>Random game</button>
     <a class="button" href="/libraries/add-title" data-add-modal>Add title</a>
     {% if view != "capsule" %}
-      <button class="button secondary select-toggle" type="button" data-select-toggle aria-pressed="false">Select</button>
+      <details class="action-menu">
+        <summary class="button secondary">Actions</summary>
+        <div class="action-menu-panel">
+          <button class="action-menu-item select-toggle" type="button" data-select-toggle aria-pressed="false">Select</button>
+        </div>
+      </details>
     {% endif %}
     {% include "_view_toggle.html" %}
     {% if view == "capsule" %}{% include "_capsule_text_toggle.html" %}{% include "_capsule_columns.html" %}{% endif %}

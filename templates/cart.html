@@ -9,13 +9,18 @@
   </div>
   <div class="head-actions">
     {% if rows %}
-      <form method="post" action="/cart/checkout" onsubmit="return confirm('Move all cart items to Purchases? They will also be added to Libraries and Backlog.');">
+      <form method="post" action="/cart/checkout" class="inline-form" onsubmit="return confirm('Move all cart items to Purchases? They will also be added to Libraries and Backlog.');">
         <button type="submit">Move {{ rows|length }} game{% if rows|length != 1 %}s{% endif %} to Purchases</button>
       </form>
     {% endif %}
-    <a class="button" href="/cart/queue" data-add-modal>Add items</a>
-    <a class="button secondary" href="/cart/bundle" data-add-modal>Bundle add</a>
-    <button class="button secondary select-toggle" type="button" data-select-toggle aria-pressed="false">Select</button>
+    <a class="button secondary" href="/cart/queue" data-add-modal>Add items</a>
+    <details class="action-menu">
+      <summary class="button secondary">Actions</summary>
+      <div class="action-menu-panel">
+        <a class="action-menu-item" href="/cart/bundle" data-add-modal>Bundle add</a>
+        <button class="action-menu-item select-toggle" type="button" data-select-toggle aria-pressed="false">Select</button>
+      </div>
+    </details>
     {% include "_view_toggle.html" %}
     {% if view == "capsule" %}{% include "_capsule_columns.html" %}{% endif %}
   </div>

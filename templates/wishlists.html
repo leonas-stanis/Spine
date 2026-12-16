@@ -70,19 +70,24 @@
   </div>
   <div class="head-actions">
     <a class="button" href="/wishlists/new" data-add-modal>Add item</a>
-    <a class="button secondary" href="/wishlists/add-titles" data-add-modal>Bulk add</a>
-    {% if steam_enabled %}
-      <form class="inline-form" method="post" action="/wishlists/sync-steam" data-progress-form data-progress-label="Syncing Steam wishlist">
-        <button class="button secondary" type="submit">Sync Steam</button>
-      </form>
-    {% endif %}
-    {% if prices_enabled %}
-      <form class="inline-form" method="post" action="/wishlists/refresh-prices" data-progress-form data-progress-label="Refreshing prices">
-        <button class="button secondary" type="submit">Refresh prices</button>
-      </form>
-    {% endif %}
-    <button class="button secondary select-toggle" type="button" data-select-toggle aria-pressed="false">Select</button>
-    <button class="button secondary" type="button" data-open-stats>Statistics</button>
+    <details class="action-menu">
+      <summary class="button secondary">Actions</summary>
+      <div class="action-menu-panel">
+        <a class="action-menu-item" href="/wishlists/add-titles" data-add-modal>Bulk add</a>
+        {% if steam_enabled %}
+          <form method="post" action="/wishlists/sync-steam" data-progress-form data-progress-label="Syncing Steam wishlist">
+            <button class="action-menu-item" type="submit">Sync Steam</button>
+          </form>
+        {% endif %}
+        {% if prices_enabled %}
+          <form method="post" action="/wishlists/refresh-prices" data-progress-form data-progress-label="Refreshing prices">
+            <button class="action-menu-item" type="submit">Refresh prices</button>
+          </form>
+        {% endif %}
+        <button class="action-menu-item select-toggle" type="button" data-select-toggle aria-pressed="false">Select</button>
+        <button class="action-menu-item" type="button" data-open-stats>Statistics</button>
+      </div>
+    </details>
     {% include "_capsule_text_toggle.html" %}
     {% include "_capsule_columns.html" %}
     <div class="filters">
