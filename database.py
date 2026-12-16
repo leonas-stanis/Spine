@@ -561,6 +561,21 @@ def ensure_game_in_backlog(connection: sqlite3.Connection, game_id: int) -> None
         (game_id,),
     )
 
+
+def ensure_game_in_completed(connection: sqlite3.Connection, game_id: int) -> None:
+    game = connection.execute("SELECT list_name FROM games WHERE id = ?", (game_id,)).fetchone()
+    if game and game["list_name"] == "completed":
+        return
+    connection.execute(
+        """
+        UPDATE games
+        SET list_name = 'completed', status = 'completed', status_source = 'completed',
+            updated_at = datetime('now')
+        WHERE id = ?
+        """,
+        (game_id,),
+    )
+
 def save_game(
     connection: sqlite3.Connection,
     *,

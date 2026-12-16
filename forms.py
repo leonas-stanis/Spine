@@ -330,9 +330,11 @@ def platform_choices(connection: sqlite3.Connection, include: tuple[str, ...] = 
     return [(name, name) for name in names]
 
 
-def backlog_add_from_library_form_context(
+def add_from_library_form_context(
     connection: sqlite3.Connection,
     *,
+    list_name: str = "backlog",
+    active_tab: str = "backlog",
     values: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     values = values or {}
@@ -365,8 +367,8 @@ def backlog_add_from_library_form_context(
         "form_title": "Add from Library",
         "fields": fields,
         "datalists": {},
-        "active_tab": "backlog",
-        "cancel_url": "/backlog",
+        "active_tab": active_tab,
+        "cancel_url": f"/{list_name}",
     }
 
 

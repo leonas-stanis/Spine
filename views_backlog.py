@@ -20,6 +20,7 @@ from database import (
     db,
     delete_game_record,
     ensure_game_in_backlog,
+    ensure_game_in_completed,
     game_chip_options,
     game_list_statistics,
     get_game,
@@ -28,7 +29,7 @@ from database import (
     save_game,
     set_game_platforms,
 )
-from forms import backlog_add_from_library_form_context, game_form_context
+from forms import add_from_library_form_context, game_form_context
 from game_titles import clean_title, format_minutes
 from integrations import fetch_hltb_times
 from progress import create_job, finish_job, spawn, update_job
@@ -568,19 +569,40 @@ async def backlog_create(request: Request):
     return await game_create(request, "backlog")
 
 
-def backlog_add_from_library(request: Request):
+def _add_from_library_form(
+    request: Request,
+    list_name: str,
+    *,
+    values: dict[str, str] | None = None,
+    error: str | None = None,
+    status_code: int = 200,
+):
+    submit_label = (
+        "Add to Completed" if list_name == "completed" else "Add to Backlog"
+    )
     with db() as connection:
-        context = backlog_add_from_library_form_context(connection)
+        context = add_from_library_form_context(
+            connection,
+            list_name=list_name,
+            active_tab=list_name,
+            values=values,
+        )
     return render_form(
         request,
-        action="/backlog/add-from-library",
-        submit_label="Add to Backlog",
+        action=f"/{list_name}/add-from-library",
+        submit_label=submit_label,
+        error=error,
+        status_code=status_code,
         modal=request.query_params.get("modal") == "1",
         **context,
     )
 
 
-async def backlog_add_from_library_post(request: Request):
+def backlog_add_from_library(request: Request):
+    return _add_from_library_form(request, "backlog")
+
+
+async def _add_from_library_post(request: Request, list_name: str):
     data = await read_form(request)
     try:
         with db(write=True) as connection:
@@ -601,21 +623,32 @@ async def backlog_add_from_library_post(request: Request):
                 raise FormError("That game is not in the library.")
             if game["list_name"] is not None:
                 raise FormError("That game is already in a list.")
-            ensure_game_in_backlog(connection, game_id)
+            if list_name == "completed":
+                ensure_game_in_completed(connection, game_id)
+            else:
+                ensure_game_in_backlog(connection, game_id)
     except FormError as exc:
-        with db() as connection:
-            context = backlog_add_from_library_form_context(connection, values=data)
-        return render_form(
+        return _add_from_library_form(
             request,
-            action="/backlog/add-from-library",
-            submit_label="Add to Backlog",
+            list_name,
+            values=data,
             error=str(exc),
             status_code=400,
-            modal=request.query_params.get("modal") == "1",
-            **context,
         )
 
-    return RedirectResponse("/backlog", status_code=303)
+    return RedirectResponse(f"/{list_name}", status_code=303)
+
+
+async def backlog_add_from_library_post(request: Request):
+    return await _add_from_library_post(request, "backlog")
+
+
+async def completed_add_from_library_post(request: Request):
+    return await _add_from_library_post(request, "completed")
+
+
+def completed_add_from_library(request: Request):
+    return _add_from_library_form(request, "completed")
 
 
 def backlog_edit(request: Request):
