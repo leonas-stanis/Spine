@@ -1,6 +1,16 @@
 {% extends "base.html" %}
 {% block title %}Cart{% if rows %} ({{ rows|length }}){% endif %} · Spine{% endblock %}
 {% block content %}
+{% macro cart_source(row) %}
+  {% set source = row["source"] or "manual" %}
+  {% if source == "waitlist" %}
+    <span class="cart-source cart-source-waitlist" title="Added from Waitlist" aria-label="Added from Waitlist">⏳</span>
+  {% elif source == "wishlist" %}
+    <span class="cart-source cart-source-wishlist" title="Added from Wishlist" aria-label="Added from Wishlist">♥</span>
+  {% else %}
+    <span class="cart-source cart-source-manual" title="Added manually" aria-label="Added manually">✎</span>
+  {% endif %}
+{% endmacro %}
 <div class="page-head">
   <div>
     <h1>Cart</h1>
@@ -49,7 +59,7 @@
             <span class="capsule-fallback">{{ row["title"] }}</span>
             <div class="capsule-shade"></div>
             <div class="capsule-info">
-              <span class="capsule-title">{{ row["title"] }}</span>
+              <span class="capsule-title">{{ cart_source(row) }} {{ row["title"] }}</span>
               <div class="capsule-meta">
                 <span class="capsule-pill capsule-price">{{ row["price"]|money }}</span>
                 <button
@@ -89,7 +99,7 @@
             data-delete-url="/cart/{{ row["id"] }}/delete"
           >
             <td class="select-cell"><input type="checkbox" data-row-select aria-label="Select {{ row["title"] }}"></td>
-            <td class="title">{{ row["title"] }}</td>
+            <td class="title">{{ cart_source(row) }} {{ row["title"] }}</td>
             <td class="num">{{ row["price"]|money }}</td>
             <td class="chip-cell">
               <button

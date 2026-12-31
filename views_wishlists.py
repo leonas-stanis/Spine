@@ -1565,12 +1565,17 @@ async def wishlists_move_to_cart(request: Request):
             (item["raw_title"], platform or ""),
         ).fetchone()
         if not existing:
+            source = (
+                "waitlist"
+                if item["platform_label"] == "Waitlist"
+                else "wishlist"
+            )
             connection.execute(
                 """
-                INSERT INTO cart_items (title, price, platform_label)
-                VALUES (?, ?, ?)
+                INSERT INTO cart_items (title, price, platform_label, source)
+                VALUES (?, ?, ?, ?)
                 """,
-                (item["raw_title"], price, platform),
+                (item["raw_title"], price, platform, source),
             )
     return RedirectResponse(
         safe_return_to(data.get("return_to"), "/wishlists"),

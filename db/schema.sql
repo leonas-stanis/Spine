@@ -142,7 +142,8 @@ CREATE TABLE cart_items (
     id             INTEGER PRIMARY KEY,
     title          TEXT NOT NULL,
     price          REAL,
-    platform_label TEXT
+    platform_label TEXT,
+    source         TEXT
 );
 
 CREATE TABLE import_issues (

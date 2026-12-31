@@ -283,6 +283,16 @@ def db_connect() -> sqlite3.Connection:
         WHERE steam_app_id IS NOT NULL
         """
     )
+    cart_columns = {
+        row["name"]
+        for row in connection.execute("PRAGMA table_info(cart_items)")
+    }
+    if cart_columns and "source" not in cart_columns:
+        connection.execute("ALTER TABLE cart_items ADD COLUMN source TEXT")
+        connection.execute(
+            "UPDATE cart_items SET source = 'manual' WHERE source IS NULL"
+        )
+        connection.commit()
     connection.execute("INSERT OR IGNORE INTO stores (name) VALUES ('Playsum')")
     for platform_name in DEFAULT_PLATFORMS:
         connection.execute(
@@ -823,8 +833,8 @@ def save_cart(connection: sqlite3.Connection, *, data: dict[str, str], item_id: 
     if item_id is None:
         connection.execute(
             """
-            INSERT INTO cart_items (title, price, platform_label)
-            VALUES (?, ?, ?)
+            INSERT INTO cart_items (title, price, platform_label, source)
+            VALUES (?, ?, ?, 'manual')
             """,
             (title, price, platform),
         )
