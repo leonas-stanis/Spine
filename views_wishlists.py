@@ -557,6 +557,7 @@ def wishlists(request: Request):
             "price_updated": _short_timestamp(price_updated),
             "price_notice": (request.query_params.get("price_notice") or "").strip(),
             "price_error": (request.query_params.get("price_error") or "").strip(),
+            "waitlist_notice": (request.query_params.get("waitlist_notice") or "").strip(),
             "sort": sort,
             "dir": direction,
             "sort_links": sort_links,
@@ -839,6 +840,10 @@ def _price_url(**params: str) -> str:
     return "/wishlists?" + urlencode(params)
 
 
+def _waitlist_url(**params: str) -> str:
+    return "/wishlists?" + urlencode(params)
+
+
 def _steam_redirect(**params: str) -> RedirectResponse:
     return RedirectResponse(_steam_url(**params), status_code=303)
 
@@ -910,6 +915,70 @@ def _sync_steam_job(job_id: str) -> None:
         finish_job(job_id, redirect=url)
     except Exception:
         finish_job(job_id, error="Steam sync failed unexpectedly.")
+
+
+def _check_waitlist_operation() -> str:
+    with db(write=True) as connection:
+        waitlist_rows = connection.execute(
+            """
+            SELECT w.id, w.game_id, w.raw_title, g.identity_key AS game_key
+            FROM wishlist_items w
+            LEFT JOIN games g ON g.id = w.game_id
+            WHERE w.platform_label = 'Waitlist'
+            """
+        ).fetchall()
+        if not waitlist_rows:
+            return _waitlist_url(waitlist_notice="Waitlist is empty.")
+
+        purchase_game_ids = {
+            int(row["game_id"])
+            for row in connection.execute(
+                "SELECT DISTINCT game_id FROM purchases"
+            )
+        }
+        purchase_keys: set[str] = set()
+        for row in connection.execute(
+            """
+            SELECT p.raw_title, g.identity_key AS game_key
+            FROM purchases p
+            JOIN games g ON g.id = p.game_id
+            """
+        ):
+            key = identity_key(row["raw_title"])
+            if key:
+                purchase_keys.add(key)
+            if row["game_key"]:
+                purchase_keys.add(str(row["game_key"]))
+
+        removed = 0
+        for row in waitlist_rows:
+            matched = (
+                row["game_id"] is not None
+                and int(row["game_id"]) in purchase_game_ids
+            )
+            if not matched:
+                item_key = row["game_key"] or identity_key(row["raw_title"])
+                matched = bool(item_key and item_key in purchase_keys)
+            if not matched:
+                continue
+            connection.execute(
+                "DELETE FROM wishlist_items WHERE id = ?", (row["id"],)
+            )
+            if row["game_id"]:
+                cleanup_game_if_orphan(connection, int(row["game_id"]))
+            removed += 1
+
+    if removed:
+        suffix = "" if removed == 1 else "s"
+        return _waitlist_url(
+            waitlist_notice=f"Removed {removed} purchased game{suffix} from Waitlist."
+        )
+    return _waitlist_url(waitlist_notice="No Waitlist games found in purchases.")
+
+
+async def wishlists_check_waitlist(request: Request):
+    url = await asyncio.to_thread(_check_waitlist_operation)
+    return RedirectResponse(url, status_code=303)
 
 
 async def wishlists_sync_steam(request: Request):

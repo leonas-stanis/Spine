@@ -74,6 +74,9 @@
       <summary class="button secondary">Actions</summary>
       <div class="action-menu-panel">
         <a class="action-menu-item" href="/wishlists/add-titles" data-add-modal>Bulk add</a>
+        <form method="post" action="/wishlists/check-waitlist">
+          <button class="action-menu-item" type="submit">Check waitlist</button>
+        </form>
         {% if steam_enabled %}
           <form method="post" action="/wishlists/sync-steam" data-progress-form data-progress-label="Syncing Steam wishlist">
             <button class="action-menu-item" type="submit">Sync Steam</button>
@@ -108,6 +111,9 @@
   <div class="alert" role="alert">{{ price_error }}</div>
 {% elif price_notice %}
   <div class="alert is-success" role="status">{{ price_notice }}</div>
+{% endif %}
+{% if waitlist_notice %}
+  <div class="alert is-success" role="status">{{ waitlist_notice }}</div>
 {% endif %}
 
 <div data-results>
