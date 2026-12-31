@@ -557,7 +557,11 @@ def wishlists(request: Request):
             "price_updated": _short_timestamp(price_updated),
             "price_notice": (request.query_params.get("price_notice") or "").strip(),
             "price_error": (request.query_params.get("price_error") or "").strip(),
-            "waitlist_notice": (request.query_params.get("waitlist_notice") or "").strip(),
+            "check_notice": (
+                request.query_params.get("check_notice")
+                or request.query_params.get("waitlist_notice")
+                or ""
+            ).strip(),
             "sort": sort,
             "dir": direction,
             "sort_links": sort_links,
@@ -917,18 +921,21 @@ def _sync_steam_job(job_id: str) -> None:
         finish_job(job_id, error="Steam sync failed unexpectedly.")
 
 
-def _check_waitlist_operation() -> str:
+def _check_purchased_operation(platform_label: str) -> str:
     with db(write=True) as connection:
-        waitlist_rows = connection.execute(
+        candidates = connection.execute(
             """
             SELECT w.id, w.game_id, w.raw_title, g.identity_key AS game_key
             FROM wishlist_items w
             LEFT JOIN games g ON g.id = w.game_id
-            WHERE w.platform_label = 'Waitlist'
-            """
+            WHERE w.platform_label = ?
+            """,
+            (platform_label,),
         ).fetchall()
-        if not waitlist_rows:
-            return _waitlist_url(waitlist_notice="Waitlist is empty.")
+        if not candidates:
+            return _waitlist_url(
+                check_notice=f"No {platform_label} wishlist items to check."
+            )
 
         purchase_game_ids = {
             int(row["game_id"])
@@ -951,7 +958,7 @@ def _check_waitlist_operation() -> str:
                 purchase_keys.add(str(row["game_key"]))
 
         removed = 0
-        for row in waitlist_rows:
+        for row in candidates:
             matched = (
                 row["game_id"] is not None
                 and int(row["game_id"]) in purchase_game_ids
@@ -971,13 +978,20 @@ def _check_waitlist_operation() -> str:
     if removed:
         suffix = "" if removed == 1 else "s"
         return _waitlist_url(
-            waitlist_notice=f"Removed {removed} purchased game{suffix} from Waitlist."
+            check_notice=f"Removed {removed} purchased game{suffix} from {platform_label}."
         )
-    return _waitlist_url(waitlist_notice="No Waitlist games found in purchases.")
+    return _waitlist_url(
+        check_notice=f"No {platform_label} games found in purchases."
+    )
 
 
 async def wishlists_check_waitlist(request: Request):
-    url = await asyncio.to_thread(_check_waitlist_operation)
+    url = await asyncio.to_thread(_check_purchased_operation, "Waitlist")
+    return RedirectResponse(url, status_code=303)
+
+
+async def wishlists_check_steam(request: Request):
+    url = await asyncio.to_thread(_check_purchased_operation, "Steam")
     return RedirectResponse(url, status_code=303)
 
 
@@ -1509,6 +1523,7 @@ async def wishlists_delete(request: Request):
 
 async def wishlists_move_to_cart(request: Request):
     item_id = request.path_params["item_id"]
+    data = await read_form(request)
     with db(write=True) as connection:
         item = connection.execute(
             """
@@ -1542,17 +1557,25 @@ async def wishlists_move_to_cart(request: Request):
             if item["platform_label"] == "Waitlist"
             else item["platform_label"]
         )
-        connection.execute(
+        existing = connection.execute(
             """
-            INSERT INTO cart_items (title, price, platform_label)
-            VALUES (?, ?, ?)
+            SELECT id FROM cart_items
+            WHERE title = ? AND COALESCE(platform_label, '') = ?
             """,
-            (item["raw_title"], price, platform),
-        )
-        connection.execute("DELETE FROM wishlist_items WHERE id = ?", (item_id,))
-        if item["game_id"]:
-            cleanup_game_if_orphan(connection, int(item["game_id"]))
-    return RedirectResponse("/cart", status_code=303)
+            (item["raw_title"], platform or ""),
+        ).fetchone()
+        if not existing:
+            connection.execute(
+                """
+                INSERT INTO cart_items (title, price, platform_label)
+                VALUES (?, ?, ?)
+                """,
+                (item["raw_title"], price, platform),
+            )
+    return RedirectResponse(
+        safe_return_to(data.get("return_to"), "/wishlists"),
+        status_code=303,
+    )
 
 
 async def wishlists_move_to_waitlist(request: Request):

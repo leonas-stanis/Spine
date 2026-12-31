@@ -104,7 +104,7 @@
         <a class="button secondary" href="/wishlists/{{ item["id"] }}/edit" data-edit-modal>Edit item</a>
         <form class="inline-form" method="post" action="/wishlists/{{ item["id"] }}/move-to-cart">
           <input type="hidden" name="return_to" value="/wishlists">
-          <button class="button secondary" type="submit">Move to cart</button>
+          <button class="button secondary" type="submit">Add to cart</button>
         </form>
         {% if item["platform_label"] == "Steam" %}
           <form class="inline-form" method="post" action="/wishlists/{{ item["id"] }}/waitlist">

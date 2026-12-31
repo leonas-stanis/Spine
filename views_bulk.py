@@ -215,19 +215,21 @@ async def bulk_action(request: Request):
                     if item["platform_label"] == "Waitlist"
                     else item["platform_label"]
                 )
-                connection.execute(
+                existing = connection.execute(
                     """
-                    INSERT INTO cart_items (title, price, platform_label)
-                    VALUES (?, ?, ?)
+                    SELECT id FROM cart_items
+                    WHERE title = ? AND COALESCE(platform_label, '') = ?
                     """,
-                    (item["raw_title"], price, platform),
-                )
-                connection.execute(
-                    "DELETE FROM wishlist_items WHERE id = ?",
-                    (item_id,),
-                )
-                if item["game_id"]:
-                    cleanup_game_if_orphan(connection, int(item["game_id"]))
+                    (item["raw_title"], platform or ""),
+                ).fetchone()
+                if not existing:
+                    connection.execute(
+                        """
+                        INSERT INTO cart_items (title, price, platform_label)
+                        VALUES (?, ?, ?)
+                        """,
+                        (item["raw_title"], price, platform),
+                    )
                 count += 1
         elif entity == "cart" and action == "delete":
             for item_id in ids:

@@ -407,7 +407,7 @@
           runBulk("status", "unplayed")
         );
       } else if (variant === "wishlist") {
-        addMenuAction("Move selected to Cart", () =>
+        addMenuAction("Add selected to Cart", () =>
           runBulk("move_cart")
         );
         addMenuAction("Move selected to Waitlist", () =>
@@ -469,7 +469,7 @@
     }
 
     if (row.dataset.moveCartUrl) {
-      addMenuAction("Move to Cart", () =>
+      addMenuAction("Add to Cart", () =>
         submitForm(row.dataset.moveCartUrl, { return_to: currentReturnTo() })
       );
     }
