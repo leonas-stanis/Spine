@@ -5,7 +5,7 @@ from datetime import date
 
 from starlette.exceptions import HTTPException
 from starlette.requests import Request
-from starlette.responses import RedirectResponse
+from starlette.responses import JSONResponse, RedirectResponse
 
 from config import CART_SORTS, templates
 from database import (
@@ -372,16 +372,41 @@ async def update_cart_field(request: Request):
     item_id = request.path_params["item_id"]
     data = await read_form(request)
     field = (data.get("field") or "").strip()
-    value = clean_title(data.get("value", ""))
+    raw_value = data.get("value", "")
+    value = clean_title(raw_value)
     return_to = data.get("return_to")
 
-    if field != "platform":
+    if field not in {"platform", "price"}:
         raise HTTPException(status_code=400)
 
     with db(write=True) as connection:
         item = connection.execute("SELECT id FROM cart_items WHERE id = ?", (item_id,)).fetchone()
         if not item:
             raise HTTPException(status_code=404)
+
+        if field == "price":
+            try:
+                price = parse_price(raw_value, required=False)
+            except FormError as exc:
+                if is_ajax(request):
+                    return JSONResponse(
+                        {"ok": False, "error": str(exc)}, status_code=400
+                    )
+                raise HTTPException(status_code=400)
+            connection.execute(
+                "UPDATE cart_items SET price = ? WHERE id = ?",
+                (price, item_id),
+            )
+            if is_ajax(request):
+                display = f"€{price:,.2f}" if price is not None else "—"
+                return chip_json(
+                    field,
+                    "" if price is None else f"{price:.2f}",
+                    display=display,
+                )
+            return RedirectResponse(
+                safe_return_to(return_to, "/cart"), status_code=303
+            )
 
         platform = None
         if value:

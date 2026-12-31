@@ -97,10 +97,33 @@
             data-title="{{ row["title"] }}"
             data-edit-url="/cart/{{ row["id"] }}/edit"
             data-delete-url="/cart/{{ row["id"] }}/delete"
+            data-store="{{ row["platform_label"] or 'No store' }}"
           >
             <td class="select-cell"><input type="checkbox" data-row-select aria-label="Select {{ row["title"] }}"></td>
             <td class="title">{{ cart_source(row) }} {{ row["title"] }}</td>
-            <td class="num">{{ row["price"]|money }}</td>
+            <td class="num">
+              <form
+                class="cart-price-form"
+                method="post"
+                action="/cart/{{ row["id"] }}/field"
+                data-cart-price-form
+              >
+                <input type="hidden" name="field" value="price">
+                <input type="hidden" name="return_to" value="/cart">
+                <span class="cart-price-currency">€</span>
+                <input
+                  class="cart-price-input"
+                  type="number"
+                  name="value"
+                  step="0.01"
+                  min="0"
+                  value="{{ '%.2f'|format(row['price']|float) if row['price'] is not none else '' }}"
+                  placeholder="—"
+                  aria-label="Price for {{ row['title'] }}"
+                  data-cart-price-input
+                >
+              </form>
+            </td>
             <td class="chip-cell">
               <button
                 type="button"
@@ -141,7 +164,7 @@
     </div>
     <div>
       <span>Cart total</span>
-      <strong>{{ total|money }}</strong>
+      <strong data-cart-total-display>{{ total|money }}</strong>
     </div>
     <div>
       <span>Difference</span>
@@ -154,7 +177,7 @@
     {% if store_totals %}
       <ul>
         {% for item in store_totals %}
-          <li><span>{{ item.store }}</span><strong>{{ item.total|money }}</strong></li>
+          <li data-store-total="{{ item.store }}" data-store-total-value="{{ item.total }}"><span>{{ item.store }}</span><strong>{{ item.total|money }}</strong></li>
         {% endfor %}
       </ul>
     {% else %}

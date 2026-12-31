@@ -2387,6 +2387,53 @@ html.select-mode tr.is-selected {
   pointer-events: none;
 }
 
+.cart-price-form {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+}
+
+.cart-price-currency {
+  color: var(--muted);
+  font-size: 0.85em;
+}
+
+.cart-price-input {
+  width: 7ch;
+  min-width: 64px;
+  padding: 3px 6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: right;
+  appearance: textfield;
+}
+
+.cart-price-input::-webkit-outer-spin-button,
+.cart-price-input::-webkit-inner-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+}
+
+.cart-price-input:hover,
+.cart-price-input:focus {
+  border-color: var(--line);
+  background: var(--surface-2);
+  outline: none;
+}
+
+.cart-price-input:focus {
+  border-color: var(--accent);
+}
+
+.cart-price-input.is-saving {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
 .cart-source {
   display: inline-block;
   margin-right: 4px;

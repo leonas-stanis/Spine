@@ -1710,14 +1710,116 @@
     openModal(editLink.getAttribute("href"));
   });
 
+  function formatMoney(value) {
+    const number = Number.parseFloat(value) || 0;
+    return `€${number.toLocaleString("en-US", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })}`;
+  }
+
+  function updateCartTotals(oldValue, newValue, storeName) {
+    const summary = document.querySelector("[data-cart-summary]");
+    if (!summary) return;
+    const oldPrice = Number.parseFloat(oldValue) || 0;
+    const newPrice = Number.parseFloat(newValue) || 0;
+    const delta = newPrice - oldPrice;
+    const totalNow = Number.parseFloat(summary.dataset.cartTotal || "0") || 0;
+    const nextTotal = totalNow + delta;
+    summary.dataset.cartTotal = String(nextTotal);
+    const totalDisplay = summary.querySelector("[data-cart-total-display]");
+    if (totalDisplay) totalDisplay.textContent = formatMoney(nextTotal);
+
+    const budgetInput = summary.querySelector("[data-budget-input]");
+    const difference = summary.querySelector("[data-cart-difference]");
+    if (budgetInput && difference) {
+      const budget = Number.parseFloat(budgetInput.value) || 0;
+      const value = budget - nextTotal;
+      difference.textContent = formatMoney(value);
+      difference.classList.toggle("negative", value < 0);
+    }
+
+    const storeTotals = summary.querySelectorAll("[data-store-total]");
+    storeTotals.forEach((item) => {
+      if (item.dataset.storeTotal !== storeName) return;
+      const current = Number.parseFloat(item.dataset.storeTotalValue || "0") || 0;
+      const next = current + delta;
+      item.dataset.storeTotalValue = String(next);
+      const strong = item.querySelector("strong");
+      if (strong) strong.textContent = formatMoney(next);
+    });
+  }
+
+  document.querySelectorAll("[data-cart-price-input]").forEach((input) => {
+    const form = input.closest("[data-cart-price-form]");
+    const row = input.closest("[data-store]");
+    input.dataset.savedValue = input.value;
+    let saving = false;
+
+    const savePrice = async () => {
+      if (saving || !form) return;
+      const next = input.value.trim();
+      const previous = input.dataset.savedValue || "";
+      if (next === previous.trim()) return;
+      saving = true;
+      input.classList.add("is-saving");
+      input.setAttribute("aria-busy", "true");
+      try {
+        const response = await fetch(form.action, {
+          method: "POST",
+          body: new URLSearchParams({
+            field: "price",
+            value: next,
+            return_to: currentReturnTo(),
+          }),
+          headers: { "X-Requested-With": "XMLHttpRequest" },
+        });
+        let data = null;
+        try {
+          data = await response.json();
+        } catch (error) {
+          data = null;
+        }
+        if (!response.ok || !data || data.ok === false) {
+          showToast((data && data.error) || "Could not save price.");
+          input.value = previous;
+          return;
+        }
+        const stored = data.value || "";
+        const numeric = Number.parseFloat(stored) || 0;
+        input.value = stored ? numeric.toFixed(2) : "";
+        input.dataset.savedValue = input.value;
+        updateCartTotals(previous, input.value, row ? row.dataset.store : "");
+      } catch (error) {
+        input.value = previous;
+        showToast("Could not save price.");
+      } finally {
+        saving = false;
+        input.classList.remove("is-saving");
+        input.removeAttribute("aria-busy");
+      }
+    };
+
+    input.addEventListener("change", savePrice);
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        savePrice();
+      } else if (event.key === "Escape") {
+        input.value = input.dataset.savedValue || "";
+        input.blur();
+      }
+    });
+  });
+
   const cartSummary = document.querySelector("[data-cart-summary]");
   if (cartSummary) {
     const budgetInput = cartSummary.querySelector("[data-budget-input]");
     const difference = cartSummary.querySelector("[data-cart-difference]");
-    const total = Number.parseFloat(cartSummary.dataset.cartTotal || "0") || 0;
     if (budgetInput && difference) {
       const updateDifference = () => {
         const budget = Number.parseFloat(budgetInput.value) || 0;
+        const total = Number.parseFloat(cartSummary.dataset.cartTotal || "0") || 0;
         const value = budget - total;
         difference.textContent = `€${value.toLocaleString("en-US", {
           minimumFractionDigits: 2,
