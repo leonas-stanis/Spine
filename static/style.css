@@ -1940,6 +1940,17 @@ html.capsule-text-hidden .capsule-info {
   white-space: nowrap;
 }
 
+.bulk-total {
+  color: var(--accent);
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.bulk-total[hidden] {
+  display: none;
+}
+
 .bulk-actions {
   display: flex;
   align-items: center;

@@ -555,10 +555,29 @@
 
   function updateBulkBar() {
     if (!bulkBar) return;
-    const count = selectedRows().length;
+    const rows = selectedRows();
+    const count = rows.length;
     bulkBar.hidden = !(selectMode || count > 0);
     const label = bulkBar.querySelector("[data-bulk-count]");
     if (label) label.textContent = String(count);
+    const totalLabel = bulkBar.querySelector("[data-bulk-total]");
+    if (totalLabel) {
+      const variant = bulkBar.dataset.bulkVariant || "";
+      if ((variant === "wishlist" || variant === "cart") && count > 0) {
+        const total = rows.reduce((sum, row) => {
+          const price = Number.parseFloat(row.dataset.price || "");
+          return sum + (Number.isFinite(price) ? price : 0);
+        }, 0);
+        totalLabel.hidden = false;
+        totalLabel.textContent = `Total: €${total.toLocaleString("en-US", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        })}`;
+      } else {
+        totalLabel.hidden = true;
+        totalLabel.textContent = "";
+      }
+    }
     bulkBar
       .querySelectorAll("[data-bulk-action], [data-bulk-select]")
       .forEach((control) => {
@@ -1789,7 +1808,9 @@
         const numeric = Number.parseFloat(stored) || 0;
         input.value = stored ? numeric.toFixed(2) : "";
         input.dataset.savedValue = input.value;
+        if (row) row.dataset.price = stored;
         updateCartTotals(previous, input.value, row ? row.dataset.store : "");
+        updateBulkBar();
       } catch (error) {
         input.value = previous;
         showToast("Could not save price.");

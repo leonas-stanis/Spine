@@ -6,6 +6,7 @@
   class="capsule-card context-row"
   data-entity="wishlist"
   data-bulk-id="{{ row["id"] }}"
+  data-price="{{ row['price']['value'] if row['price'] else '' }}"
   data-title="{{ row["raw_title"] }}"
   data-cover-base="/wishlists/{{ row["id"] }}"
   data-detail-url="/wishlists/{{ row["id"] }}"
