@@ -4,11 +4,11 @@
 {% macro cart_source(row) %}
   {% set source = row["source"] or "manual" %}
   {% if source == "waitlist" %}
-    <span class="cart-source cart-source-waitlist" title="Added from Waitlist" aria-label="Added from Waitlist">⏳</span>
+    <span class="cart-source cart-source-waitlist" title="Added from Waitlist" aria-label="Added from Waitlist">W</span>
   {% elif source == "wishlist" %}
-    <span class="cart-source cart-source-wishlist" title="Added from Wishlist" aria-label="Added from Wishlist">♥</span>
+    <span class="cart-source cart-source-waitlist" title="Added from Wishlist" aria-label="Added from Wishlist">W</span>
   {% else %}
-    <span class="cart-source cart-source-manual" title="Added manually" aria-label="Added manually">✎</span>
+    <span class="cart-source cart-source-manual" title="Added manually" aria-label="Added manually">M</span>
   {% endif %}
 {% endmacro %}
 <div class="page-head">

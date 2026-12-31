@@ -2388,35 +2388,22 @@ html.select-mode tr.is-selected {
 }
 
 .cart-source {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.35em;
-  height: 1.35em;
+  display: inline-block;
   margin-right: 4px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  font-size: 0.78em;
+  font-size: 0.8em;
+  font-weight: 700;
   line-height: 1;
   vertical-align: middle;
+  opacity: 0.5;
 }
 
 .cart-source-waitlist {
-  border-color: rgba(232, 198, 136, 0.5);
-  background: rgba(232, 198, 136, 0.14);
-  color: #e8c688;
-}
-
-.cart-source-wishlist {
-  border-color: rgba(217, 99, 111, 0.5);
-  background: rgba(217, 99, 111, 0.14);
-  color: #f3c2c6;
+  color: var(--accent);
+  opacity: 0.6;
 }
 
 .cart-source-manual {
-  border-color: rgba(140, 170, 200, 0.45);
-  background: rgba(140, 170, 200, 0.12);
-  color: #c4d6e8;
+  color: var(--muted);
 }
 
 .toast {
